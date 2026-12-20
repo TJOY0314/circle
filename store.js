@@ -11,6 +11,7 @@ export async function createStore(demo=false){
   const key='circle-demo-v1';let data;try{data=JSON.parse(localStorage.getItem(key))}catch{}if(!data){data={projects:[{id:'welcome',name:'DEMO',owner:'demo',members:['demo']}],nodes:{welcome:sample.map(([name,x,y,size,color,tags,memo],i)=>({id:'seed'+i,name,x,y,size,color,tags,memo}))}}}data.profiles ||= {};data.slots ||= {};let planListener=null;let projectListener=null,nodeListener=null,active=null,profileListener=null,presenceListener=null;const sessions=new Map();
   const save=()=>{localStorage.setItem(key,JSON.stringify(data));projectListener?.(structuredClone(data.projects));if(active)nodeListener?.(structuredClone(data.nodes[active]||[]))};
   return {cloud:false,
+ calendarRows:id=>data.nodes[id]||[],
  watchSlots(uid,cb){planListener=()=>cb(data.slots[uid]||null);queueMicrotask(()=>planListener?.());return()=>{planListener=null}},
  async purchaseSlots(){throw Error('실제 계정으로 로그인한 뒤 구매해 주세요.')},
  async renameProject(id,name,uid){const p=data.projects.find(p=>p.id===id);if(!p||p.owner!==uid)throw Error('소유자만 수정할 수 있습니다.');if(!name||name.length>60)throw Error('프로젝트 이름은 1~60자로 입력하세요.');p.name=name;save()},
@@ -26,6 +27,12 @@ export async function createStore(demo=false){
  const fs={...firebaseFs,onSnapshot:globalThis.document?.addEventListener && window.addEventListener ? createForegroundListener(firebaseFs.onSnapshot,document,window) : firebaseFs.onSnapshot};
  const app=core.initializeApp(window.CIRCLE_FIREBASE_CONFIG),a=window.CircleNative?.isNative?auth.initializeAuth(app,{persistence:auth.indexedDBLocalPersistence}):auth.getAuth(app),db=fs.getFirestore(app),projectRef=id=>fs.doc(db,'projects',id),nodeRef=(pid,id)=>fs.doc(db,'projects',pid,'nodes',id);
  return withOffline({cloud:true,
+ watchCalendarRows(pid,cb,error){
+  return fs.onSnapshot(fs.collection(db,'projects',pid,'nodes'),{includeMetadataChanges:true},snapshot=>{
+   if(snapshot.metadata.fromCache&&!snapshot.metadata.hasPendingWrites)return;
+   cb(snapshot.docs.map(doc=>({...doc.data(),id:doc.id})));
+  },error);
+ },
  ...cloudPlans({fs,db,auth:a,native:()=>!!window.CircleNative?.isNative}),
  async getDeletionNickname(){const snap=await fs.getDoc(fs.doc(db,'users',a.currentUser.uid));return normalizeProfile(snap.exists()?snap.data():null,a.currentUser).nickname},
  async needsConsent(){const u=a.currentUser;if(!u)return false;const saved=await fs.getDoc(fs.doc(db,'consents',u.uid));if(saved.exists())return false;return !u.metadata?.creationTime||Date.parse(u.metadata.creationTime)>=POLICY_EFFECTIVE_AT},

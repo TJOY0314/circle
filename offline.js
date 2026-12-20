@@ -15,6 +15,7 @@ export function withOffline(remote,{user,online=()=>navigator.onLine!==false,sto
  const localWrite=fn=>{const data=read();fn(data);save(data)};
  return {...remote,
  isOfflineProject:localId,
+ calendarRows:id=>read().nodes[id]||[],
  watchProfile(id,cb,error){if(!online()){let profile=null;try{profile=JSON.parse(storage.getItem('circle-profile-'+id))}catch{}queueMicrotask(()=>cb(profile));return()=>{}}return remote.watchProfile(id,value=>{try{storage.setItem('circle-profile-'+id,JSON.stringify(value))}catch{}cb(value)},error)},
  watchSlots(id,cb,error){try{limits=JSON.parse(storage.getItem('circle-limits-'+id))}catch{}if(limits)queueMicrotask(()=>cb(limits));return remote.watchSlots(id,value=>{limits=value;try{storage.setItem('circle-limits-'+id,JSON.stringify(value))}catch{}cb(value)},error)},
  watchProjects(id,cb,error){projectListener=cb;connect();events.addEventListener('online',connect);events.addEventListener('offline',connect);return()=>{unremote();projectListener=null;events.removeEventListener('online',connect);events.removeEventListener('offline',connect)}},

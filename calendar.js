@@ -44,12 +44,54 @@ export function monthGrid(month, entries) {
  return weeks;
 }
 
-export function mountCalendar({root,left,pid,store,dialog,modal,esc,attempt,onError}) {
- let today = localDay(), month = today.slice(0,7), entries = [], timer;
+export function shiftPeriod(month, offset, annual=false) {
+ const index=Number(month.slice(0,4))*12+Number(month.slice(5))-1+offset*(annual?12:1);
+ return index<12000||index>=120000 ? month : Math.floor(index/12)+'-'+pad(index%12+1);
+}
+
+export function yearSummary(year,entries) {
+ return Array.from({length:12},(_,i)=>{
+  const month=year+'-'+pad(i+1);
+  const count=new Date(Date.UTC(Number(year),i+1,0)).getUTCDate();
+  const marks=Array(count).fill('');
+  const rows=entries.filter(r=>!r.done && r.start.slice(0,7)<=month && r.end.slice(0,7)>=month);
+  for(const row of rows){
+   const first=row.start.startsWith(month)?Number(row.start.slice(-2)):1;
+   const last=row.end.startsWith(month)?Number(row.end.slice(-2)):count;
+   for(let d=first-1;d<last;d++)if(!marks[d]||row.kind==='dday')marks[d]=row.kind;
+  }
+  return {month,marks,total:rows.length,weekday:new Date(month+'-01').getUTCDay()};
+ });
+}
+
+const recentPeriods=new Map();
+export function mountCalendar({root,left,pid,store,dialog,modal,esc,attempt,onError,device,fromDevice}) {
+ let today = localDay(), month = today.slice(0,7), entries = [], timer, annual=false;
+ const previous=recentPeriods.get(pid);
+ if(!fromDevice && previous?.day===today)({month,annual}=previous);
  const field = name => modal.querySelector('[name="'+name+'"]');
  const find = id => entries.find(row=>row.id===id);
  const overlaps = date => entries.filter(row=>row.start<=date && row.end>=date);
- const dateForNew = () => today.startsWith(month) ? today : month+'-01';
+ const dateForNew = () => today.startsWith(annual?month.slice(0,4):month) ? today : month+'-01';
+ function move(target,yearView=false){
+  month=target;annual=yearView;
+  recentPeriods.set(pid,{month,annual,day:today});
+  render();root.scrollTop=0;
+ }
+ function jump(){
+  dialog('연월 이동',`<div class="cal-form"><label>연도<input name="year" type="number" inputmode="numeric" min="1000" max="9999" required value="${month.slice(0,4)}"></label>
+   <label>월<select name="month">${Array.from({length:12},(_,i)=>`<option value="${pad(i+1)}" ${i+1===Number(month.slice(5))?'selected':''}>${i+1}월</option>`).join('')}</select></label></div>`,
+   '이동',async form=>move(Number(form.get('year'))+'-'+form.get('month')));
+  field('year').select();
+ }
+ function overview(){
+  return '<div class="cal-year">'+yearSummary(month.slice(0,4),entries).map(({month:key,marks,total,weekday})=>`
+   <button class="cal-mini" data-month="${key}" aria-label="${key} 월간 보기, 일정 및 할 일 ${total}건" aria-pressed="${key===month}">
+    <span class="cal-mini-title">${Number(key.slice(5))}월 <small>${total?total+'건':''}</small></span>
+    <span class="cal-mini-grid">${[...'일월화수목금토'].map(d=>'<b>'+d+'</b>').join('')}
+    ${marks.map((mark,i)=>`<span class="${mark} ${today===key+'-'+pad(i+1)?'current':''}" ${i===0?'style="grid-column:'+(weekday+1)+'"':''}>${i+1}</span>`).join('')}</span>
+   </button>`).join('')+'</div>';
+ }
 
  function edit(date, row, kind = row?.kind || 'event') {
   const sameDay = row ? [] : overlaps(date);
@@ -76,7 +118,10 @@ export function mountCalendar({root,left,pid,store,dialog,modal,esc,attempt,onEr
     throw Error('다른 멤버가 수정했어요. 항목을 다시 열어 변경 내용을 확인해 주세요.');
    if(row?.kind==='todo' && kind==='todo')delete data.done;
    await store.saveNode(pid,row?.id||crypto.randomUUID(),data,!row);
-   if(root.isConnected){month=start.slice(0,7);render()}
+   if(root.isConnected)move(start.slice(0,7));
+   if(device && kind==='dday' && row?.kind!=='dday' && start>=today){
+    setTimeout(()=>{if(root.isConnected&&!modal.open)attempt(()=>device.offerAlerts(pid))},0);
+   }
   },row?'<button type="button" class="danger" id="cal-delete">삭제</button>':'');
   let previousStart=date;
   const syncDates=()=>{
@@ -124,7 +169,8 @@ export function mountCalendar({root,left,pid,store,dialog,modal,esc,attempt,onEr
   }).join('')||`<p class="cal-empty">${empty}</p>`;
  }
  function render() {
-  const monthRows=entries.filter(row=>row.start.slice(0,7)<=month && row.end.slice(0,7)>=month);
+  const period=annual?month.slice(0,4):month;
+  const monthRows=entries.filter(row=>row.start.slice(0,period.length)<=period && row.end.slice(0,period.length)>=period);
   const dday=list(entries.filter(row=>row.kind==='dday').sort((a,b)=>
    Number(a.start<today)-Number(b.start<today) || (a.start<today?b.start.localeCompare(a.start):a.start.localeCompare(b.start))),
    '등록된 D-Day가 없어요.');
@@ -133,32 +179,35 @@ export function mountCalendar({root,left,pid,store,dialog,modal,esc,attempt,onEr
   root.innerHTML=`
    <section class="cal-main">
     <div class="cal-head">
-     <h2 aria-live="polite">${month.slice(0,4)}년 ${Number(month.slice(5))}월</h2>
-     <button data-shift="-1" aria-label="이전 달">‹</button><button data-shift="0">오늘</button><button data-shift="1" aria-label="다음 달">›</button>
+     <h2 aria-live="polite"><button data-jump title="연월 이동">${month.slice(0,4)}년${annual?'':' '+Number(month.slice(5))+'월'} ▾</button></h2>
+     <div class="cal-modes"><button data-mode="month" aria-pressed="${!annual}">월간</button><button data-mode="year" aria-pressed="${annual}">연간</button></div>
+     <button data-shift="-1" aria-label="${annual?'이전 해':'이전 달'}">‹</button><button data-shift="0">오늘</button><button data-shift="1" aria-label="${annual?'다음 해':'다음 달'}">›</button>
     </div>
-    <div class="cal-grid">
+    ${device?'<button class="cal-device" data-device>D-Day 알림 · 홈 화면 위젯 설정</button>':''}
+    ${annual?overview():`<div class="cal-grid">
      <div class="cal-weekdays">${[...'일월화수목금토'].map(d=>'<span>'+d+'</span>').join('')}</div>
      ${monthGrid(month,entries).map(weekHtml).join('')}
-    </div>
+    </div>`}
    </section>
    <aside class="cal-lists">
     <section class="cal-narrow-dday"><h3>D-Day</h3>${dday}</section>
     <section><h3>할 일 <small>${tasks.filter(row=>row.done).length}/${tasks.length}</small><button data-add="todo" aria-label="할 일 추가">＋</button></h3>
      ${list(tasks,'할 일을 추가해 보세요.')}</section>
-    <section><h3>${Number(month.slice(5))}월 일정<button data-add="event" aria-label="일정 추가">＋</button></h3>
-     ${list(monthRows.filter(row=>row.kind!=='todo'),'이번 달에 등록된 일정이 없어요.')}</section>
+    <section><h3>${annual?period+'년':Number(month.slice(5))+'월'} 일정<button data-add="event" aria-label="일정 추가">＋</button></h3>
+     ${list(monthRows.filter(row=>row.kind!=='todo'),'등록된 일정이 없어요.')}</section>
    </aside>`;
  }
  function click(event) {
   const button=event.target.closest('button');
   if(!button)return;
   const data=button.dataset;
-  if(data.shift!==undefined){
+  if(data.mode)move(month,data.mode==='year');
+  else if(data.month)move(data.month);
+  else if(data.jump!==undefined)jump();
+  else if(data.device!==undefined)attempt(()=>device.settings(pid));
+  else if(data.shift!==undefined){
    const offset=Number(data.shift);
-   const target=offset?new Date(Date.UTC(+month.slice(0,4),+month.slice(5)-1+offset,1)):new Date();
-   if(target.getUTCFullYear()<1000||target.getUTCFullYear()>9999)return;
-   month=(offset?dateKey(target):localDay()).slice(0,7);
-   render();
+   move(offset?shiftPeriod(month,offset,annual):localDay().slice(0,7),annual && offset!==0);
   }else if(data.date)edit(data.date);
   else if(data.add)edit(dateForNew(),null,data.add);
   else if(data.edit){const row=find(data.edit);if(row)edit(row.start,row)}
@@ -184,5 +233,5 @@ export function mountCalendar({root,left,pid,store,dialog,modal,esc,attempt,onEr
   entries=rows.filter(validEntry).sort((a,b)=>a.start.localeCompare(b.start)||b.end.localeCompare(a.end)||a.id.localeCompare(b.id));
   render();
  },onError);
- return ()=>{clearTimeout(timer);stop();if(modal.querySelector('.cal-form'))modal.close()};
+ return ()=>{clearTimeout(timer);stop();if(modal.querySelector('.cal-form,.cal-settings'))modal.close()};
 }
