@@ -337,7 +337,7 @@ html.native-app{color-scheme:only light}
 .modal-actions:has(#message-back){display:flex;flex-wrap:nowrap;align-items:center;justify-content:flex-end;gap:10px}
 .modal-actions #message-back{margin:0;min-height:44px}
 .app-version{font-size:11px;font-weight:500;letter-spacing:0;color:#71816a;margin-left:6px;white-space:nowrap}
-.folder-image{display:inline-grid;place-items:center;padding:0;background:transparent;border:0;min-width:64px;min-height:48px}
+.folder-image{display:inline-grid;place-items:center start;color:#32664e;padding:0;background:transparent;border:0;min-width:64px;min-height:48px}
 .folder-image:focus-visible{outline:2px solid #38624c;outline-offset:4px}
 .workspace .topbar .breadcrumb .project-title{display:block;width:100%;min-height:0;padding:0;border:0;background:transparent;color:inherit;font:inherit;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .workspace .topbar .breadcrumb .project-title:disabled{opacity:1;cursor:default}
