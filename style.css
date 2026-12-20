@@ -375,3 +375,12 @@ html.native-app{color-scheme:only light}
 #signup,#consent-submit{color:#24613c;background:#edf5e9}
 #signup:disabled,#consent-submit:disabled{color:#5a735e}
 @media(prefers-reduced-motion:reduce){#toolbar-handle span{transition:none}}
+
+.tag-entry{display:flex;align-items:center;gap:4px}.tag-entry .tag-row{flex:1;min-width:0}.tag-color-edit{flex:none;padding:6px;min-width:36px;min-height:36px;border:0;background:transparent;font-size:22px}
+.node small{max-width:85%;overflow-wrap:anywhere}
+
+/* Preserve the line break in the edited limit summary. */
+#slot-status{white-space:pre-line}
+
+.edges line{stroke-width:2;stroke-linecap:round;stroke-dasharray:5 5}
+.edges line.edge-outline{stroke:#000;stroke-width:4;stroke-linecap:round;stroke-dasharray:5 5}

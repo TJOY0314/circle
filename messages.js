@@ -7,7 +7,7 @@ export function loginEmail(value) {
 
 export function friendlyError(error) {
   const messages = {
-    'auth/email-already-in-use': '이미 등록된 이메일입니다. 로그인해 주세요.',
+    'auth/email-already-in-use': '이미 등록된 이메일입니다. 다른 방법으로 로그인해 주세요.',
     'auth/invalid-email': '이메일 주소를 올바르게 입력해 주세요.',
     'auth/invalid-credential': '이메일 또는 비밀번호가 올바르지 않습니다.',
     'auth/invalid-login-credentials': '이메일 또는 비밀번호가 올바르지 않습니다.',
