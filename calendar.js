@@ -1,3 +1,4 @@
+import { newId } from './compat.js';
 // Store local calendar dates without a time zone. Use UTC for day arithmetic only.
 const pad = n => String(n).padStart(2, '0');
 const localDay = (now = new Date()) => `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}`;
@@ -14,32 +15,45 @@ export function countdown(date, today = localDay()) {
 }
 
 export function validEntry(item) {
- const valid = value => typeof value === 'string' && /^[1-9]\d{3}-\d\d-\d\d$/.test(value)
-  && Number.isFinite(Date.parse(value)) && dateKey(Date.parse(value)) === value;
- return Object.hasOwn(kinds,item.kind) && typeof item.name === 'string' && !!item.name.trim()
-  && valid(item.start) && valid(item.end) && item.start <= item.end
+ const valid = value => {
+  if (typeof value !== 'string' || !/^[1-9]\d{3}-\d\d-\d\d$/.test(value)) return false;
+  const time = Date.parse(value);
+  return Number.isFinite(time) && dateKey(time) === value;
+ };
+ return !!item && Object.prototype.hasOwnProperty.call(kinds,item.kind) && typeof item.name === 'string' && !!item.name.trim()
+  && valid(item.start) && (item.start === item.end || (valid(item.end) && item.start < item.end))
   && (item.kind === 'event' || item.start === item.end)
   && typeof item.done === 'boolean' && (item.kind === 'todo' || !item.done);
 }
 
-// Each week is one grid. Allocate the first free row for each inclusive span.
+// Assign an event only to the weeks it touches, including adjacent-month days.
 export function monthGrid(month, entries) {
- const first = Date.parse(month+'-01');
- const origin = first - new Date(first).getUTCDay()*day;
- const weeks = [];
- for (let week = origin; week === origin || dateKey(week).startsWith(month); week += 7*day) {
-  const dates = Array.from({length:7},(_,i)=>dateKey(week+i*day));
-  const segments = [], ends = [];
-  for (const item of entries) {
-   if (item.start > dates[6] || item.end < dates[0]) continue;
-   const start = Math.max(0,(Date.parse(item.start)-week)/day);
-   const end = Math.min(6,(Date.parse(item.end)-week)/day);
-   let lane = ends.findIndex(last => last < start);
-   if (lane < 0) lane = ends.length;
-   ends[lane] = end;
-   segments.push({item,start,end,lane});
+ const first = Date.parse(month + '-01');
+ const leading = new Date(first).getUTCDay();
+ const origin = first - leading * day;
+ const days = new Date(Date.UTC(Number(month.slice(0,4)), Number(month.slice(5)), 0)).getUTCDate();
+ const weeks = Array.from({length:Math.ceil((leading + days) / 7)}, (_, i) => ({
+  dates:Array.from({length:7}, (_, j) => dateKey(origin + (i * 7 + j) * day)),
+  segments:[]
+ }));
+ const ends = weeks.map(() => []);
+ const cursors = weeks.map(() => Array(7).fill(0));
+ const lastDate = weeks[weeks.length-1].dates[6];
+ for (const item of entries) {
+  if (item.end < weeks[0].dates[0] || (lastDate[0] !== '+' && item.start > lastDate)) continue;
+  const from = Math.max(0, (Date.parse(item.start) - origin) / day);
+  const to = Math.min(weeks.length * 7 - 1, (Date.parse(item.end) - origin) / day);
+  for (let w = Math.floor(from / 7); w * 7 <= to; w++) {
+   const start = Math.max(0, from - w * 7);
+   const end = Math.min(6, to - w * 7);
+   // A lane already occupied on this weekday can't become free for that
+   // same weekday later in the pass, even if the input wasn't sorted.
+   let lane = cursors[w][start];
+   while (lane < ends[w].length && ends[w][lane] >= start) lane++;
+   cursors[w][start] = lane + 1;
+   ends[w][lane] = end;
+   weeks[w].segments.push({item, start, end, lane});
   }
-  weeks.push({dates,segments});
  }
  return weeks;
 }
@@ -49,19 +63,28 @@ export function shiftPeriod(month, offset, annual=false) {
  return index<12000||index>=120000 ? month : Math.floor(index/12)+'-'+pad(index%12+1);
 }
 
-export function yearSummary(year,entries) {
- return Array.from({length:12},(_,i)=>{
-  const month=year+'-'+pad(i+1);
-  const count=new Date(Date.UTC(Number(year),i+1,0)).getUTCDate();
-  const marks=Array(count).fill('');
-  const rows=entries.filter(r=>!r.done && r.start.slice(0,7)<=month && r.end.slice(0,7)>=month);
-  for(const row of rows){
-   const first=row.start.startsWith(month)?Number(row.start.slice(-2)):1;
-   const last=row.end.startsWith(month)?Number(row.end.slice(-2)):count;
-   for(let d=first-1;d<last;d++)if(!marks[d]||row.kind==='dday')marks[d]=row.kind;
-  }
-  return {month,marks,total:rows.length,weekday:new Date(month+'-01').getUTCDay()};
+export function yearSummary(year, entries) {
+ const months = Array.from({length:12}, (_, i) => {
+  const month = year + '-' + pad(i+1);
+  const days = new Date(Date.UTC(Number(year), i+1, 0)).getUTCDate();
+  return {month, marks:Array(days).fill(''), total:0, weekday:new Date(month+'-01').getUTCDay()};
  });
+ const start = year+'-01-01', end = year+'-12-31';
+ for (const row of entries) {
+  if (row.done || row.end < start || row.start > end) continue;
+  const from = row.start < start ? 0 : Number(row.start.slice(5,7))-1;
+  const to = row.end > end ? 11 : Number(row.end.slice(5,7))-1;
+  for (let i = from; i <= to; i++) {
+   const summary = months[i], {month, marks} = summary;
+   summary.total++;
+   const first = row.start.startsWith(month) ? Number(row.start.slice(-2)) : 1;
+   const last = row.end.startsWith(month) ? Number(row.end.slice(-2)) : marks.length;
+   for (let d = first-1; d < last; d++) {
+    if (!marks[d] || row.kind === 'dday') marks[d] = row.kind;
+   }
+  }
+ }
+ return months;
 }
 
 const recentPeriods=new Map();
@@ -70,7 +93,8 @@ export function mountCalendar({root,left,pid,store,dialog,modal,esc,attempt,onEr
  const previous=recentPeriods.get(pid);
  if(!fromDevice && previous?.day===today)({month,annual}=previous);
  const field = name => modal.querySelector('[name="'+name+'"]');
- const find = id => entries.find(row=>row.id===id);
+ const byId = new Map();
+ const find = id => byId.get(id);
  const overlaps = date => entries.filter(row=>row.start<=date && row.end>=date);
  const dateForNew = () => today.startsWith(annual?month.slice(0,4):month) ? today : month+'-01';
  function move(target,yearView=false){
@@ -84,8 +108,8 @@ export function mountCalendar({root,left,pid,store,dialog,modal,esc,attempt,onEr
    '이동',async form=>move(Number(form.get('year'))+'-'+form.get('month')));
   field('year').select();
  }
- function overview(){
-  return '<div class="cal-year">'+yearSummary(month.slice(0,4),entries).map(({month:key,marks,total,weekday})=>`
+ function overview(rows){
+  return '<div class="cal-year">'+yearSummary(month.slice(0,4),rows).map(({month:key,marks,total,weekday})=>`
    <button class="cal-mini" data-month="${key}" aria-label="${key} 월간 보기, 일정 및 할 일 ${total}건" aria-pressed="${key===month}">
     <span class="cal-mini-title">${Number(key.slice(5))}월 <small>${total?total+'건':''}</small></span>
     <span class="cal-mini-grid">${[...'일월화수목금토'].map(d=>'<b>'+d+'</b>').join('')}
@@ -95,7 +119,7 @@ export function mountCalendar({root,left,pid,store,dialog,modal,esc,attempt,onEr
 
  function edit(date, row, kind = row?.kind || 'event') {
   const sameDay = row ? [] : overlaps(date);
-  const title = row ? '항목 수정' : date.replaceAll('-','. ')+' 등록';
+  const title = row ? '항목 수정' : date.replace(/-/g,'. ')+' 등록';
   const related = sameDay.length ? '<div class="cal-related">'+sameDay.map(item=>
    `<button type="button" data-edit="${esc(item.id)}">${kinds[item.kind]} · ${esc(item.name)}</button>`).join('')+'</div>' : '';
   dialog(title, related+`
@@ -117,7 +141,7 @@ export function mountCalendar({root,left,pid,store,dialog,modal,esc,attempt,onEr
    if(row && ['name','memo','kind','start','end'].some(key=>current[key]!==row[key]))
     throw Error('다른 멤버가 수정했어요. 항목을 다시 열어 변경 내용을 확인해 주세요.');
    if(row?.kind==='todo' && kind==='todo')delete data.done;
-   await store.saveNode(pid,row?.id||crypto.randomUUID(),data,!row);
+   await store.saveNode(pid,row?.id||newId(),data,!row);
    if(root.isConnected)move(start.slice(0,7));
    if(device && kind==='dday' && row?.kind!=='dday' && start>=today){
     setTimeout(()=>{if(root.isConnected&&!modal.open)attempt(()=>device.offerAlerts(pid))},0);
@@ -147,7 +171,7 @@ export function mountCalendar({root,left,pid,store,dialog,modal,esc,attempt,onEr
  }
 
  function weekHtml({dates,segments}) {
-  const days=dates.map((date,i)=>`
+  const days=dates.map((date,i)=>date<'1000-01-01'||date[0]==='+'?'<span aria-hidden="true"></span>':`
    <button class="cal-day ${date.startsWith(month)?'':'outside'}" style="grid-column:${i+1}" data-date="${date}"
     aria-label="${date} 일정 등록" ${date===today?'aria-current="date"':''}><span>${Number(date.slice(-2))}</span></button>`).join('');
   const bars=segments.map(({item,start,end,lane})=>`
@@ -168,14 +192,18 @@ export function mountCalendar({root,left,pid,store,dialog,modal,esc,attempt,onEr
     </button></div>`;
   }).join('')||`<p class="cal-empty">${empty}</p>`;
  }
+ let dday='', tasks=[];
+ function refreshLists() {
+  const dates=entries.filter(row=>row.kind==='dday').sort((a,b)=>
+   Number(a.start<today)-Number(b.start<today) || (a.start<today?b.start.localeCompare(a.start):a.start.localeCompare(b.start)));
+  dday=list(dates,'등록된 D-Day가 없어요.');
+  tasks=entries.filter(row=>row.kind==='todo').sort((a,b)=>Number(a.done)-Number(b.done));
+  left.innerHTML=dday;
+ }
  function render() {
   const period=annual?month.slice(0,4):month;
   const monthRows=entries.filter(row=>row.start.slice(0,period.length)<=period && row.end.slice(0,period.length)>=period);
-  const dday=list(entries.filter(row=>row.kind==='dday').sort((a,b)=>
-   Number(a.start<today)-Number(b.start<today) || (a.start<today?b.start.localeCompare(a.start):a.start.localeCompare(b.start))),
-   '등록된 D-Day가 없어요.');
-  const tasks=entries.filter(row=>row.kind==='todo').sort((a,b)=>Number(a.done)-Number(b.done));
-  left.innerHTML=dday;
+
   root.innerHTML=`
    <section class="cal-main">
     <div class="cal-head">
@@ -184,7 +212,7 @@ export function mountCalendar({root,left,pid,store,dialog,modal,esc,attempt,onEr
      <button data-shift="-1" aria-label="${annual?'이전 해':'이전 달'}">‹</button><button data-shift="0">오늘</button><button data-shift="1" aria-label="${annual?'다음 해':'다음 달'}">›</button>
     </div>
     ${device?'<button class="cal-device" data-device>D-Day 알림 · 홈 화면 위젯 설정</button>':''}
-    ${annual?overview():`<div class="cal-grid">
+    ${annual?overview(monthRows):`<div class="cal-grid">
      <div class="cal-weekdays">${[...'일월화수목금토'].map(d=>'<span>'+d+'</span>').join('')}</div>
      ${monthGrid(month,entries).map(weekHtml).join('')}
     </div>`}
@@ -225,12 +253,16 @@ export function mountCalendar({root,left,pid,store,dialog,modal,esc,attempt,onEr
  function refreshDay(){
   const now=new Date();
   today=localDay(now);
+  refreshLists();
   render();
   timer=setTimeout(refreshDay,new Date(now.getFullYear(),now.getMonth(),now.getDate()+1)-now+100);
  }
  refreshDay();
  const stop=store.watchNodes(pid,rows=>{
+  byId.clear();
   entries=rows.filter(validEntry).sort((a,b)=>a.start.localeCompare(b.start)||b.end.localeCompare(a.end)||a.id.localeCompare(b.id));
+  for(const row of entries)byId.set(row.id,row);
+  refreshLists();
   render();
  },onError);
  return ()=>{clearTimeout(timer);stop();if(modal.querySelector('.cal-form,.cal-settings'))modal.close()};

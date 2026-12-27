@@ -1,5 +1,5 @@
-const CACHE='circle-shell-1.2.0';
-const ASSETS=['./','./index.html','./app.js','./sync.js','./calendar.js','./style.css','./config.js','./store.js','./offline.js','./plans.js','./cloud-plans.js','./policies.js','./profile.js','./color.js','./messages.js','./circleIcon.png'];
+const CACHE='circle-shell-1.2.3-r2';
+const ASSETS=['./','./index.html','./app.js','./concept-map.js','./compat.js','./admin/web.js','./admin/access.js','./admin/dashboard.js','./admin/admin.css','./sync.js','./calendar.js','./style.css','./config.js','./store.js','./offline.js','./plans.js','./cloud-plans.js','./policies.js','./profile.js','./color.js','./messages.js','./circleIcon.png'];
 const SDK=['firebase-app.js','firebase-auth.js','firebase-firestore.js'].map(name=>'https://www.gstatic.com/firebasejs/11.10.0/'+name);
 self.addEventListener('install',event=>event.waitUntil((async()=>{const cache=await caches.open(CACHE);await cache.addAll(ASSETS);await Promise.allSettled(SDK.map(url=>cache.add(url)));await self.skipWaiting()})()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{for(const key of await caches.keys())if(key.startsWith('circle-shell-')&&key!==CACHE)await caches.delete(key);await self.clients.claim()})()));

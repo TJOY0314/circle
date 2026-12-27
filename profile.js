@@ -1,3 +1,4 @@
+import { newId } from './compat.js';
 import { safeColor } from './color.js';
 
 export function normalizeProfile(profile, user = {}) {
@@ -19,7 +20,7 @@ export function activeParticipants(sessions, now = Date.now()) {
 
 // Each tab/device owns its own session. Closing one never removes another's entry.
 export function createPresenceSession({ store, projectId, uid, profile, onChange, onError,
-  now = Date.now, every = setInterval, cancel = clearInterval, sessionId = crypto.randomUUID() }) {
+  now = Date.now, every = setInterval, cancel = clearInterval, sessionId = newId() }) {
   let sessions = [], active = true, stopped = false, state = 'connecting', inFlight = false;
   let chain = Promise.resolve(), lastError = false;
   const render = () => { if (stopped) return; onChange({ state: active ? state : 'connecting', participants: state === 'live' && active ? activeParticipants(sessions, now()) : [] }); };

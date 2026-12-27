@@ -1,0 +1,23 @@
+.ops-signin form{position:relative}
+.ops-signin form:before{content:"";display:none}
+.ops-back{display:block;text-align:center;font-size:14px;color:#45685d;margin-top:22px;text-underline-offset:4px}
+@media(min-width:880px){
+ .ops-signin{padding:44px;grid-template-columns:min(880px,100%);justify-content:center}
+ .ops-signin form{
+  width:min(880px,100%);padding:54px 48px 48px calc(45% + 48px);
+  overflow:hidden;border-radius:26px;box-shadow:0 22px 66px #123c3312
+ }
+ .ops-signin form:before{
+  display:block;position:absolute;inset:0 55% 0 0;
+  background:
+   radial-gradient(circle at 35% 68%,#eac084 0 8px,transparent 9px),
+   radial-gradient(circle at 73% 50%,#96e1bf 0 5px,transparent 6px),
+   radial-gradient(circle at 68% 81%,#ddf4dc 0 38px,transparent 39px 88px,#ddf4dc 89px 91px,transparent 92px 150px,#8ac3a782 151px 152px,transparent 153px 202px,#8ac3a747 203px 204px,transparent 205px 260px,#8ac3a72e 261px 262px,transparent 263px),
+   linear-gradient(150deg,#123c33,#175944)
+ }
+ .ops-signin form .ops-brand{position:absolute;left:44px;top:46px;color:white;font-size:32px}
+ .ops-signin form .ops-brand span{background:#ffffff21}
+ .ops-signin form h1{font-size:26px;letter-spacing:-.05em}
+ .ops-signin form p{margin-bottom:32px}
+ .ops-signin form [role=alert]{margin-bottom:0}
+}
