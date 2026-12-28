@@ -66,6 +66,7 @@ export function openDashboard({app,store,user,modal,toast,sendIssue,deleteAccoun
   if(settings){
    $('#ops-summary').textContent='서비스 설정과 계정 기록을 확인해요.';
    const actions=[['version','표시 버전',release?'v'+release:'버전 설정'],['deletions','계정 삭제 요청','접수 목록']];
+   if(store.getExcessRewards)actions.push(['rewards','크레딧 지급 점검','1회 50 초과']);
    if(sendIssue)actions.push(['report','이슈 전송',''],['plan','크레딧 샵',''],['deleteSelf','내 계정 삭제 요청','']);
    list.innerHTML=actions.map(([action,label,hint])=>`<button data-action="${action}" class="ops-setting">${label}<small>${esc(hint)}</small>${icon('arrow')}</button>`).join('');
    return;
@@ -114,6 +115,18 @@ export function openDashboard({app,store,user,modal,toast,sendIssue,deleteAccoun
   if(unread(k,r))run(async()=>{await store.markRead(k,r.id);read.add(k+'_'+r.id);recount(k);render(k)});
  }
  async function records(type){
+  if(type==='rewards'){
+   form('크레딧 지급 점검','<p>광고 보상 한 건이 50크레딧을 초과한 기록만 표시해요. 여러 건의 합계는 제외해요.</p><div id="ops-records" role="status">서버에서 확인 중…</div>');
+   const target=$('#ops-records');
+   try{
+    const items=await store.getExcessRewards();
+    if(!active||!target.isConnected)return;
+    target.innerHTML=items.length?`<p>초과 지급 ${items.length}건 · ${new Set(items.map(r=>r.uid)).size}명</p>`+
+     items.map(r=>`<article><strong>${esc(r.amount)}크레딧</strong><p>${esc(date(r))}</p><p>UID · ${esc(r.uid)}</p><small>기록 ID · ${esc(r.id)}</small></article>`).join('')
+     :'50크레딧을 초과한 지급 기록이 없어요.';
+   }catch(err){if(active&&target.isConnected)target.textContent='조회 실패 · '+friendlyError(err)}
+   return;
+  }
   const hint='접수된 요청이에요. 이 화면에서는 계정을 삭제하지 않아요.';
   form('계정 삭제 요청',`<p>${hint}</p><div id="ops-records">불러오는 중…</div>`);
   const target=$('#ops-records');
@@ -125,7 +138,7 @@ export function openDashboard({app,store,user,modal,toast,sendIssue,deleteAccoun
  }
  const actions={
   logout:()=>store.logout(),filter:()=>{onlyUnread=!onlyUnread;render()},
-  deletions:()=>records('deletions'),report:sendIssue,plan:showPlan,deleteSelf:deleteAccount,
+  rewards:()=>records('rewards'),deletions:()=>records('deletions'),report:sendIssue,plan:showPlan,deleteSelf:deleteAccount,
   compose:()=>form('전체 공지 작성','<label>제목<input name="title" maxlength="100" required></label><label>내용<textarea name="body" rows="8" maxlength="10000" required></textarea></label><p>게시하면 모든 사용자에게 표시돼요.</p>','공지 게시',async data=>{
    await store.publishNotice(data.get('title'),data.get('body'));toast('공지를 게시했어요.');
   }),

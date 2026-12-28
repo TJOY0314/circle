@@ -2,7 +2,7 @@ import { newId, copyRecords } from './compat.js';
 import {createForegroundListener} from './sync.js';
 import {withOffline} from './offline.js';
 import { POLICY_VERSION, POLICY_EFFECTIVE_AT } from './policies.js';
-import { cloudPlans } from './cloud-plans.js';
+import { cloudPlans } from './cloud-plans.js?v=134';
 import { checkProjectLimit, checkNodeLimit } from './plans.js';
 import { loginEmail, DEVELOPER_EMAIL } from './messages.js';
 import { normalizeProfile } from './profile.js';

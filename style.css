@@ -519,12 +519,12 @@ html.native-app{color-scheme:only light}
 .flow header,.flow footer,.flow section{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:13px}
 .flow strong{font-size:20px}
 .flow button{white-space:nowrap;padding:9px}
-.flow select,.cal-settings select{min-width:0;max-width:100%;flex:1;border:1px solid var(--line);background:white;border-radius:10px;padding:10px 4px;color:#264d39}
+.cal-settings select{min-width:0;max-width:100%;flex:1;border:1px solid var(--line);background:white;border-radius:10px;padding:10px 4px;color:#264d39}
 .flow p,.flow footer span{font-size:12px;margin:0;color:var(--muted)}
 .flow-scroll{flex:1;min-height:180px;overflow:auto;border:1px solid var(--line);border-radius:14px;overscroll-behavior:contain}
 .flow-board{position:relative;background:radial-gradient(#d2ddcf 1px,transparent 1px) 0 0/18px 18px #f7faf5}
 .flow-board button{position:absolute;width:168px;height:80px;display:grid;text-align:left;box-shadow:0 3px 6px #24392712;touch-action:none;cursor:grab;background:white;border-left:5px solid #46815a}
-.flow-board .event{border-left-color:#c2853a;background:#fffbf2}
+.flow-board button{align-content:center;overflow:hidden;overflow-wrap:anywhere;white-space:normal;font-weight:600}
 .flow-board button[aria-pressed=true]{outline:3px solid #40775e}
 .flow-board button>*{overflow:hidden;text-overflow:ellipsis}
 .flow-board small{color:var(--muted)}
@@ -581,4 +581,4 @@ html[data-theme]:not([data-theme=""]) :is(.logo,.navitem,.breadcrumb,.projects h
 .flow-board svg{position:absolute;inset:0;pointer-events:none}
 .flow-board button:focus-visible{outline:3px solid var(--green)}
 #modal .shop-tabs button:not([aria-pressed=true]){background:transparent;box-shadow:none}
-@media(max-width:480px){.flow section button{font-size:12px}.flow section select{font-size:13px}.sample{width:56px;height:56px}.flow footer span{width:100%}}
+@media(max-width:480px){.flow section button{font-size:12px}.sample{width:56px;height:56px}.flow footer span{width:100%}}

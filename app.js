@@ -3,16 +3,16 @@ import {compileSearch, normalizedTag, indexTags, renderEdges} from './concept-ma
 import { mountCalendar } from './calendar.js';
 import { POLICY_VERSION, policiesReady, policyText } from './policies.js';
 import {openShop,cleanWallet,lookHTML,outfitForm,readOutfit} from './shop.js';
-import {openWorkflow} from './workflow.js';
+import {openWorkflow} from './workflow.js?v=134';
 import { friendlyError, DEVELOPER_EMAIL } from './messages.js';
-import { createStore } from './store.js';
+import { createStore } from './store.js?v=134';
 import { normalizeProfile, createPresenceSession } from './profile.js';
 import { safeColor, toRGB, fromRGB, textColor } from './color.js';
 const $=s=>document.querySelector(s), app=$('#app'), modal=$('#modal');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let calendarDevice;
 let store,user,projects=[],project,nodes=[],unsubscribe=()=>{},unprojects=()=>{},selected=null,filter='',camera={x:0,y:0,z:1},toastTimer,editorDraft=null;
-let releaseConfig={version:'1.3.3'},pendingConsent=false,restoring=false,accountDeletionBusy=false;
+let releaseConfig={version:'1.3.4'},pendingConsent=false,restoring=false,accountDeletionBusy=false;
 let notices=[],readItems=new Set(),unnotices=()=>{},unreads=()=>{},noticeSession=null,noticeFailure='',toolbarOpen=true;
 let closeConsole=null,authGeneration=0;
 let profile=normalizeProfile(null),unprofile=()=>{},presence=null,participants=[],presenceState='connecting',nativeForeground=true,editorSaving=false;
@@ -26,7 +26,7 @@ new MutationObserver(raiseToast).observe(modal,{attributes:true,attributeFilter:
 function toast(s){const el=$('#toast');el.textContent=s;el.classList.add('show');raiseToast();clearTimeout(toastTimer);toastTimer=setTimeout(()=>{el.classList.remove('show');if(typeof el.hidePopover==='function'&&el.matches(':popover-open'))el.hidePopover()},3300)}
 async function attempt(fn){try{return await fn()}catch(e){toast(friendlyError(e));console.error(e)}}
 function dialog(title,body,action,onSave,extraActions=''){modal.oncancel=null;modal.onclose=null;modal.setAttribute('aria-label',title);modal.innerHTML=`<form class="dialog-form"><div class="dialog-fields"><h2>${esc(title)}</h2>${body}</div><div class="modal-actions">${extraActions}${action==='닫기'?'':'<button type="button" id="cancel">취소</button>'}<button class="primary">${esc(action)}</button></div></form>`;if($('#cancel'))$('#cancel').onclick=()=>modal.close();modal.querySelector('form').onsubmit=async e=>{e.preventDefault();const b=e.submitter||modal.querySelector('button.primary');b.disabled=true;try{await onSave(new FormData(e.target));if(e.target.isConnected!==false)modal.close()}catch(err){if(e.target.isConnected!==false)toast(friendlyError(err))}finally{b.disabled=false}};modal.showModal()}
-function logo(){return '<div class="logo"><img class="brand-icon" src="circleIcon.png" alt="" width="32" height="32">circle<span style="color:#9aaa90">.</span><small class="app-version">v'+esc(releaseConfig.version||'1.3.3')+'</small></div>'}
+function logo(){return '<div class="logo"><img class="brand-icon" src="circleIcon.png" alt="" width="32" height="32">circle<span style="color:#9aaa90">.</span><small class="app-version">v'+esc(releaseConfig.version||'1.3.4')+'</small></div>'}
 function login(){
  calendarDevice?.stop();calendarDevice=null;
  window.CircleNative?.resetCalendar?.('').catch(console.error);
@@ -107,7 +107,7 @@ function showPlan(){
  if(user)openShop({dialog,modal,store,native,toast,current:()=>wallet,preview:look=>avatar({...profile,look})});
 }
 let unrelease=()=>{},releaseStore=null;
-function startRelease(){if(releaseStore===store)return;unrelease();releaseStore=store;if(store.watchRelease)unrelease=store.watchRelease(value=>{releaseConfig={version:value?.version||'1.3.3'};document.querySelectorAll('.app-version').forEach(el=>el.textContent='v'+releaseConfig.version)},error=>console.error('Version settings:',error))}
+function startRelease(){if(releaseStore===store)return;unrelease();releaseStore=store;if(store.watchRelease)unrelease=store.watchRelease(value=>{releaseConfig={version:value?.version||'1.3.4'};document.querySelectorAll('.app-version').forEach(el=>el.textContent='v'+releaseConfig.version)},error=>console.error('Version settings:',error))}
 
 function requestConsent(onAccepted,signedIn=false,signup=false){
  let complete=false,busy=false;modal.onclose=null;modal.oncancel=null;
@@ -210,7 +210,7 @@ function shell(content,map=false){
  $('#sidebar-toggle').onclick=()=>setSidebar(!sidebarOpen,true);$('#sidebar-close').onclick=()=>setSidebar(false,true);$('#sidebar-backdrop').onclick=()=>setSidebar(false,true);
  $('#profile-settings').onclick=editProfile;if($('#delete-account'))$('#delete-account').onclick=()=>attempt(confirmAccountDeletion);
  if(map){$('#home').onclick=leaveProject;$('#project-title').onclick=()=>renameProject(project)};
- $('#help').onclick=()=>project?.projectType==='workflow'?dialog('워크플로우','<p>개념어나 일정을 추가하고 카드를 차례로 눌러 연결해요. 공유한 프로젝트에서는 참여자가 카드를 함께 편집할 수 있어요.</p>','닫기',async()=>{}):project?.projectType==='calendar'
+ $('#help').onclick=()=>project?.projectType==='workflow'?dialog('워크플로우','<p>새 카드를 만들고 두 카드를 차례로 눌러 연결해요. 공유한 프로젝트에서는 참여자가 카드를 함께 편집할 수 있어요.</p>','닫기',async()=>{}):project?.projectType==='calendar'
   ? dialog('캘린더 사용 가이드','<p>연간 보기에서 월을 선택하거나 상단의 연월을 눌러 원하는 달로 이동해요.</p><p>날짜를 눌러 일정, D-Day, 할 일을 추가해요. 여러 날에 걸친 일정은 종료일을 지정해요.</p><p>달력의 색상 막대나 목록에서 항목을 눌러 수정하거나 삭제할 수 있어요. 온라인 프로젝트에 초대된 멤버도 함께 편집할 수 있어요.</p>','닫기',async()=>{})
   : dialog('circle 사용 가이드','<p>개념 추가 버튼으로 개념어를 등록해 주세요. 원을 누르면 메모·태그·색상·크기를 편집할 수 있어요.<br><br>한 손가락으로 이동하고, 두 손가락을 벌리거나 모아 확대·축소하세요.<br>검색 범위를 선택하고 쉼표로 여러 검색어를 구분해 주세요. 태그는 # 없이 검색할 수 있어요.<br>좌측 태그를 누르면 연결선을 켜거나 끌 수 있어요.<br><br>☰ 버튼으로 사이드바를 펼치면 접속중인 참여자와 프로필 설정을 볼 수 있습니다.</p>','닫기',async()=>{});
  $('#logout').onclick=()=>attempt(async()=>{if(!closeEditor())return;unsubscribe();unprojects();unprofile();stopProjectPresence();if(store.cloud)await store.logout();else{store=await createStore();login()}});
@@ -248,7 +248,7 @@ function updateProjects(items){
  if($('.map-title h2'))$('.map-title h2').textContent=current.name;
 }
 function projectIcon(type){
- const shape=type==='workflow'?'<rect x="3" y="4" width="18" height="14" rx="4"/><rect x="27" y="30" width="18" height="14" rx="4"/><path d="M12 18v19h14m-6-6 6 6-6 6"/>':type==='calendar'
+ const shape=type==='workflow'?'<rect x="3" y="4" width="18" height="14" rx="4"/><rect x="27" y="30" width="18" height="14" rx="4"/><path d="M12 18v19h14m-6-6 6 6-6 6" fill="none" stroke-linejoin="round" stroke-linecap="round"/>':type==='calendar'
   ? '<rect x="5" y="8" width="38" height="36" rx="6"/><path d="M5 18h38M15 4v8M33 4v8" stroke-linecap="round"/><path d="M13 25h4m5 0h4m5 0h4M13 34h4m5 0h4m5 0h4" stroke-width="4"/>'
   : '<circle cx="24" cy="24" r="20"/><circle cx="24" cy="24" r="11" fill="currentColor" stroke="none"/>';
  return '<svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true" fill="#f6faf3" stroke="currentColor" stroke-width="3">'+shape+'</svg>';
@@ -284,7 +284,7 @@ function openProject(p,fromDevice=false){if(!p.offline&&navigator.onLine===false
   unsubscribe();
   shell('<section class="flow"></section>',true);
   startProjectPresence();
-  unsubscribe=openWorkflow({panel:$('.flow'),pid:p.id,projects,store,uid:user.uid,esc,toast});
+  unsubscribe=openWorkflow({panel:$('.flow'),pid:p.id,store,toast});
   return;
  }
  if(p.projectType==='calendar'){

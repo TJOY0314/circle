@@ -3,6 +3,13 @@ export function adminStore({fs,db,a}){
  const ref=uid=>fs.doc(db,'developerAccess',uid);
  const enabled=s=>s.exists()&&s.data().enabled===true;
  return {
+ async getExcessRewards(){
+  const q=fs.query(fs.collection(db,'adRewards'),fs.where('amount','>',50));
+  const result=await fs.getDocsFromServer(q);
+  return result.docs.map(d=>({...d.data(),id:d.id}))
+   .filter(r=>typeof r.amount==='number'&&r.amount>50)
+   .sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
+ },
  async isDeveloper(){
   const uid=a.currentUser?.uid;
   if(!uid)return false;

@@ -61,7 +61,7 @@ export function cloudPlans({fs,db,auth,native}){
  async importOfflineProject(data){
   const uid=auth.currentUser.uid;if(!/^local-[a-zA-Z0-9-]+$/.test(data.localId)||!Array.isArray(data.nodes))throw Error('오프라인 프로젝트 정보를 확인해 주세요.');
   const projectType=['calendar','workflow'].includes(data.projectType)?data.projectType:'concept';
-  const rows=projectType==='workflow'?data.nodes.map(({id,name,memo,kind,x,y,source,date,from,to})=>({id,name,memo,kind,x,y,source,date,from,to})):projectType==='calendar'
+  const rows=projectType==='workflow'?data.nodes.map(({id,name,memo,kind,x,y,from,to})=>({id,name,memo,kind:kind==='event'?'card':kind,x,y,source:'',date:'',from,to})):projectType==='calendar'
    ? data.nodes.map(({id,name,memo,kind,start,end,done})=>({id,name,memo,kind,start,end,done}))
    : data.nodes.map(({id,name,memo,tags,color,size,x,y})=>({id,name,memo,tags,color,size,x,y}));
   if(new Set(rows.map(n=>n.id)).size!==rows.length||rows.some(n=>typeof n.id!=='string'||! /^[a-zA-Z0-9_-]+$/.test(n.id)))throw Error('개념어 ID를 확인해 주세요.');
