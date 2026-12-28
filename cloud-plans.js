@@ -1,7 +1,8 @@
 import {FREE_PROJECT_LIMIT,FREE_NODE_LIMIT} from './plans.js';
 import {normalizeProfile} from './profile.js';
-import {catalog,cleanWallet} from './shop.js?v=135';
+import {catalog,cleanWallet} from './shop.js?v=136';
 import {newId} from './compat.js';
+import {conceptRows,changeTargets} from './concept-links.js';
 export function cloudPlans({fs,db,auth,native}){
  function onlineUser(){
   const user=auth.currentUser;
@@ -60,10 +61,10 @@ export function cloudPlans({fs,db,auth,native}){
  async requestAccountDeletion(nickname){const user=auth.currentUser;if(!user)throw Error('로그인해 주세요.');const ref=fs.doc(db,'accountDeletionRequests',user.uid);await fs.runTransaction(db,async tx=>{const profile=await tx.get(fs.doc(db,'users',user.uid));if(nickname!==normalizeProfile(profile.exists()?profile.data():null,user).nickname)throw Error('닉네임을 정확히 입력해 주세요.');const existing=await tx.get(ref);if(existing.exists())return;tx.set(ref,{uid:user.uid,email:user.email||'',nickname,status:'pending',requestedAt:fs.serverTimestamp()})});return {requested:true}},
  async importOfflineProject(data){
   const uid=auth.currentUser.uid;if(!/^local-[a-zA-Z0-9-]+$/.test(data.localId)||!Array.isArray(data.nodes))throw Error('오프라인 프로젝트 정보를 확인해 주세요.');
-  const projectType=['calendar','workflow'].includes(data.projectType)?data.projectType:'concept';
-  const rows=projectType==='workflow'?data.nodes.map(({id,name,memo,kind,x,y,from,to})=>({id,name,memo,kind:kind==='event'?'card':kind,x,y,source:'',date:'',from,to})):projectType==='calendar'
+  const projectType=data.projectType==='calendar'?'calendar':'concept';
+  const rows=projectType==='calendar'
    ? data.nodes.map(({id,name,memo,kind,start,end,done})=>({id,name,memo,kind,start,end,done}))
-   : data.nodes.map(({id,name,memo,tags,color,size,x,y})=>({id,name,memo,tags,color,size,x,y}));
+   : conceptRows(data.nodes).map(({id,name,memo,tags,color,size,x,y,targets})=>({id,name,memo,tags,color,size,x,y,...(targets.length?{targets}:{})}));
   if(new Set(rows.map(n=>n.id)).size!==rows.length||rows.some(n=>typeof n.id!=='string'||! /^[a-zA-Z0-9_-]+$/.test(n.id)))throw Error('개념어 ID를 확인해 주세요.');
   const name=String(data.name||'').trim();if(!name||name.length>60)throw Error('프로젝트 이름을 확인해 주세요.');
   const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(projectType!=='concept'?{name,rows,projectType}:{name,rows})))),n=>n.toString(16).padStart(2,'0')).join('');
@@ -79,6 +80,16 @@ export function cloudPlans({fs,db,auth,native}){
   await fs.runTransaction(db,async tx=>{const p=await tx.get(ref);if(p.data()?.importHash!==digest||p.data()?.deleting)throw Error('다시 전환해 주세요.');tx.update(ref,{importing:false})});return {id:ref.id};
  },
  async createProject(name,uid,projectType='concept'){if(uid!==auth.currentUser?.uid)throw Error('로그인 계정을 확인해 주세요.');const owned=await fs.getDocs(fs.query(fs.collection(db,'projects'),fs.where('owner','==',uid)));if(owned.size>=FREE_PROJECT_LIMIT)throw Error('프로젝트 한도를 초과했습니다.');const ref=fs.doc(fs.collection(db,'projects'));await fs.setDoc(ref,{name,projectType,owner:uid,members:[uid],inviteCode:'',createdAt:fs.serverTimestamp()});return {id:ref.id}},
+ async setArrow(pid,from,to,add,initial=[]){
+  if(from===to)throw Error('다른 개념어를 선택해 주세요.');
+  const ref=id=>fs.doc(db,'projects',pid,'nodes',id);
+  await fs.runTransaction(db,async tx=>{
+   const [source,target]=await Promise.all([tx.get(ref(from)),tx.get(ref(to))]);
+   if(!source.exists()||!target.exists())throw Error('연결할 개념어가 없어요.');
+   const targets=changeTargets(source.data().targets??initial,to,add);
+   tx.update(source.ref,{targets,updatedAt:fs.serverTimestamp()});
+  });
+ },
  async saveNode(pid,id,fields,isNew,allowCreate=false){
   const ref=fs.doc(db,'projects',pid,'nodes',id);
   const data={...fields,updatedAt:fs.serverTimestamp()};
@@ -86,7 +97,7 @@ export function cloudPlans({fs,db,auth,native}){
   // Only concepts use a count quota. Rules check each document against its parent type.
   if(!allowCreate&&!fields.kind){
    const nodes=await fs.getDocs(fs.collection(db,'projects',pid,'nodes'));
-   if(nodes.size>=FREE_NODE_LIMIT)throw Error('개념어 한도를 초과했습니다.');
+   if(nodes.docs.filter(d=>d.data().kind!=='link').length>=FREE_NODE_LIMIT)throw Error('개념어 한도를 초과했습니다.');
   }
   return fs.setDoc(ref,data);
  }

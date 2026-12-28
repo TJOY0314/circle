@@ -1,8 +1,9 @@
+import {linkLocal,withoutNode} from './concept-links.js';
 import { newId, copyRecords } from './compat.js';
 import {createForegroundListener} from './sync.js';
-import {withOffline} from './offline.js';
+import {withOffline} from './offline.js?v=136';
 import { POLICY_VERSION, POLICY_EFFECTIVE_AT } from './policies.js';
-import { cloudPlans } from './cloud-plans.js?v=135';
+import { cloudPlans } from './cloud-plans.js?v=136';
 import { checkProjectLimit, checkNodeLimit } from './plans.js';
 import { loginEmail, DEVELOPER_EMAIL } from './messages.js';
 import { normalizeProfile } from './profile.js';
@@ -20,7 +21,7 @@ export async function createStore(demo=false){
  watchPresence(pid,cb){presenceListener=cb;queueMicrotask(()=>{if(presenceListener===cb)cb([...sessions.values()])});return()=>{if(presenceListener===cb)presenceListener=null}},
  async heartbeatPresence(pid,id,profile){sessions.set(id,{...profile,lastSeen:Date.now()});presenceListener?.([...sessions.values()])},
  async leavePresence(pid,id){sessions.delete(id);presenceListener?.([...sessions.values()])},
- watchProjects(uid,cb){projectListener=cb;queueMicrotask(()=>cb(copyRecords(data.projects)));return()=>{projectListener=null}},watchNodes(id,cb){active=id;nodeListener=cb;queueMicrotask(()=>cb(copyRecords(data.nodes[id]||[])));return()=>{nodeListener=null;active=null}},async createProject(name,uid,offline=false,projectType='concept'){checkProjectLimit(data.projects.filter(p=>p.owner===uid).length);const id=newId();data.projects.push({id,name,projectType,owner:uid,members:[uid]});data.nodes[id]=[];save()},async saveNode(pid,id,fields,isNew){const list=data.nodes[pid]||=[];if(isNew){if(!['workflow','calendar'].includes(data.projects.find(p=>p.id===pid)?.projectType))checkNodeLimit(list.length);list.push({id,...fields})}else{const n=list.find(n=>n.id===id);if(!n)throw Error('삭제된 개념입니다.');Object.assign(n,fields)}save()},async moveNode(pid,id,x,y){const n=data.nodes[pid].find(n=>n.id===id);if(n){Object.assign(n,{x,y});save()}},async deleteNode(pid,id){data.nodes[pid]=data.nodes[pid].filter(n=>n.id!==id);save()}};
+ watchProjects(uid,cb){projectListener=cb;queueMicrotask(()=>cb(copyRecords(data.projects)));return()=>{projectListener=null}},watchNodes(id,cb){active=id;nodeListener=cb;queueMicrotask(()=>cb(copyRecords(data.nodes[id]||[])));return()=>{nodeListener=null;active=null}},async createProject(name,uid,offline=false,projectType='concept'){checkProjectLimit(data.projects.filter(p=>p.owner===uid).length);const id=newId();data.projects.push({id,name,projectType,owner:uid,members:[uid]});data.nodes[id]=[];save()},async saveNode(pid,id,fields,isNew){const list=data.nodes[pid]||=[];if(isNew){if(data.projects.find(p=>p.id===pid)?.projectType!=='calendar')checkNodeLimit(list.filter(r=>r.kind!=='link').length);list.push({id,...fields})}else{const n=list.find(n=>n.id===id);if(!n)throw Error('삭제된 개념입니다.');Object.assign(n,fields)}save()},async moveNode(pid,id,x,y){const n=data.nodes[pid].find(n=>n.id===id);if(n){Object.assign(n,{x,y});save()}},async setArrow(pid,from,to,add){linkLocal(data.nodes[pid],from,to,add);save()},async deleteNode(pid,id){data.nodes[pid]=withoutNode(data.nodes[pid],id);save()}};
  }
  const {core,auth,fs:firebaseFs}=window.CircleFirebaseSDK||await (async()=>{const [core,auth,fs]=await Promise.all([import('https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js'),import('https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js'),import('https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js')]);return {core,auth,fs}})();
  const fs={...firebaseFs,onSnapshot:globalThis.document?.addEventListener && window.addEventListener ? createForegroundListener(firebaseFs.onSnapshot,document,window) : firebaseFs.onSnapshot};
@@ -83,6 +84,12 @@ export async function createStore(demo=false){
   const snapshot=await fs.getDocFromServer(projectRef(id));
   return !snapshot.exists()||snapshot.data().deleting===true;
  },
- watchNodes(pid,cb,error){return fs.onSnapshot(fs.collection(db,'projects',pid,'nodes'),s=>cb(s.docs.map(d=>({id:d.id,...d.data()}))),error)},moveNode(pid,id,x,y){return fs.updateDoc(nodeRef(pid,id),{x,y,updatedAt:fs.serverTimestamp()})},deleteNode(pid,id){return fs.deleteDoc(nodeRef(pid,id))},async invite(p){const code=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');await fs.runTransaction(db,async tx=>{const snap=await tx.get(projectRef(p.id));const old=snap.data().inviteCode;if(old)tx.delete(fs.doc(db,'invites',old));tx.set(fs.doc(db,'invites',code),{projectId:p.id,owner:a.currentUser.uid});tx.update(projectRef(p.id),{inviteCode:code})});return code},async join(code){if(!/^[a-f0-9]{32}$/.test(code))throw Error('올바른 초대 코드를 입력하세요.');const uid=a.currentUser.uid;await fs.runTransaction(db,async tx=>{const invite=await tx.get(fs.doc(db,'invites',code));if(!invite.exists())throw Error('코드가 없거나 만료되었습니다.');const pid=invite.data().projectId;tx.update(projectRef(pid),{members:fs.arrayUnion(uid),joinCode:code})})}},{user:()=>a.currentUser});
+ watchNodes(pid,cb,error){return fs.onSnapshot(fs.collection(db,'projects',pid,'nodes'),s=>cb(s.docs.map(d=>({id:d.id,...d.data()}))),error)},moveNode(pid,id,x,y){return fs.updateDoc(nodeRef(pid,id),{x,y,updatedAt:fs.serverTimestamp()})},deleteNode(pid,id,incoming=[]){
+  if(!incoming.length)return fs.deleteDoc(nodeRef(pid,id));
+  const batch=fs.writeBatch(db);
+  for(const from of incoming)batch.update(nodeRef(pid,from),{targets:fs.arrayRemove(id),updatedAt:fs.serverTimestamp()});
+  batch.delete(nodeRef(pid,id));
+  return batch.commit();
+ },async invite(p){const code=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');await fs.runTransaction(db,async tx=>{const snap=await tx.get(projectRef(p.id));const old=snap.data().inviteCode;if(old)tx.delete(fs.doc(db,'invites',old));tx.set(fs.doc(db,'invites',code),{projectId:p.id,owner:a.currentUser.uid});tx.update(projectRef(p.id),{inviteCode:code})});return code},async join(code){if(!/^[a-f0-9]{32}$/.test(code))throw Error('올바른 초대 코드를 입력하세요.');const uid=a.currentUser.uid;await fs.runTransaction(db,async tx=>{const invite=await tx.get(fs.doc(db,'invites',code));if(!invite.exists())throw Error('코드가 없거나 만료되었습니다.');const pid=invite.data().projectId;tx.update(projectRef(pid),{members:fs.arrayUnion(uid),joinCode:code})})}},{user:()=>a.currentUser});
 }
 

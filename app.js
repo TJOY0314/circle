@@ -2,17 +2,17 @@ import { newId } from './compat.js';
 import {compileSearch, normalizedTag, indexTags, renderEdges} from './concept-map.js';
 import { mountCalendar } from './calendar.js';
 import { POLICY_VERSION, policiesReady, policyText } from './policies.js';
-import {openShop,cleanWallet,lookHTML,outfitForm,readOutfit,bindOutfit} from './shop.js?v=135';
-import {openWorkflow} from './workflow.js?v=135';
+import {openShop,cleanWallet,lookHTML,outfitForm,readOutfit,bindOutfit} from './shop.js?v=136';
+import {conceptRows,renderArrows,freePosition} from './concept-links.js';
 import { friendlyError, DEVELOPER_EMAIL } from './messages.js';
-import { createStore } from './store.js?v=135';
+import { createStore } from './store.js?v=136';
 import { normalizeProfile, createPresenceSession } from './profile.js';
 import { safeColor, toRGB, fromRGB, textColor } from './color.js';
 const $=s=>document.querySelector(s), app=$('#app'), modal=$('#modal');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let calendarDevice;
 let store,user,projects=[],project,nodes=[],unsubscribe=()=>{},unprojects=()=>{},selected=null,filter='',camera={x:0,y:0,z:1},toastTimer,editorDraft=null;
-let releaseConfig={version:'1.3.5'},pendingConsent=false,restoring=false,accountDeletionBusy=false;
+let releaseConfig={version:'1.3.6'},pendingConsent=false,restoring=false,accountDeletionBusy=false;
 let notices=[],readItems=new Set(),unnotices=()=>{},unreads=()=>{},noticeSession=null,noticeFailure='',toolbarOpen=true;
 let closeConsole=null,authGeneration=0;
 let profile=normalizeProfile(null),unprofile=()=>{},presence=null,participants=[],presenceState='connecting',nativeForeground=true,editorSaving=false;
@@ -26,7 +26,7 @@ new MutationObserver(raiseToast).observe(modal,{attributes:true,attributeFilter:
 function toast(s){const el=$('#toast');el.textContent=s;el.classList.add('show');raiseToast();clearTimeout(toastTimer);toastTimer=setTimeout(()=>{el.classList.remove('show');if(typeof el.hidePopover==='function'&&el.matches(':popover-open'))el.hidePopover()},3300)}
 async function attempt(fn){try{return await fn()}catch(e){toast(friendlyError(e));console.error(e)}}
 function dialog(title,body,action,onSave,extraActions=''){modal.oncancel=null;modal.onclose=null;modal.setAttribute('aria-label',title);modal.innerHTML=`<form class="dialog-form"><div class="dialog-fields"><h2>${esc(title)}</h2>${body}</div><div class="modal-actions">${extraActions}${action==='닫기'?'':'<button type="button" id="cancel">취소</button>'}<button class="primary">${esc(action)}</button></div></form>`;if($('#cancel'))$('#cancel').onclick=()=>modal.close();modal.querySelector('form').onsubmit=async e=>{e.preventDefault();const b=e.submitter||modal.querySelector('button.primary');b.disabled=true;try{await onSave(new FormData(e.target));if(e.target.isConnected!==false)modal.close()}catch(err){if(e.target.isConnected!==false)toast(friendlyError(err))}finally{b.disabled=false}};modal.showModal()}
-function logo(){return '<div class="logo"><img class="brand-icon" src="circleIcon.png" alt="" width="32" height="32">circle<span style="color:#9aaa90">.</span><small class="app-version">v'+esc(releaseConfig.version||'1.3.5')+'</small></div>'}
+function logo(){return '<div class="logo"><img class="brand-icon" src="circleIcon.png" alt="" width="32" height="32">circle<span style="color:#9aaa90">.</span><small class="app-version">v'+esc(releaseConfig.version||'1.3.6')+'</small></div>'}
 function login(){
  calendarDevice?.stop();calendarDevice=null;
  window.CircleNative?.resetCalendar?.('').catch(console.error);
@@ -107,7 +107,7 @@ function showPlan(){
  if(user)openShop({dialog,modal,store,native,toast,current:()=>wallet,preview:look=>avatar({...profile,look})});
 }
 let unrelease=()=>{},releaseStore=null;
-function startRelease(){if(releaseStore===store)return;unrelease();releaseStore=store;if(store.watchRelease)unrelease=store.watchRelease(value=>{releaseConfig={version:value?.version||'1.3.5'};document.querySelectorAll('.app-version').forEach(el=>el.textContent='v'+releaseConfig.version)},error=>console.error('Version settings:',error))}
+function startRelease(){if(releaseStore===store)return;unrelease();releaseStore=store;if(store.watchRelease)unrelease=store.watchRelease(value=>{releaseConfig={version:value?.version||'1.3.6'};document.querySelectorAll('.app-version').forEach(el=>el.textContent='v'+releaseConfig.version)},error=>console.error('Version settings:',error))}
 
 function requestConsent(onAccepted,signedIn=false,signup=false){
  let complete=false,busy=false;modal.onclose=null;modal.oncancel=null;
@@ -155,6 +155,7 @@ function setSidebar(open,focus=false){
 function stopProjectPresence(){presence?.stop();presence=null;participants=[];presenceState='connecting'}
 function leaveProject(){if(closeEditor())resetProject()}
 function resetProject(){
+ linkSource=null;
  unsubscribe();unsubscribe=()=>{};
  stopProjectPresence();
  if(modal.open)modal.close();
@@ -203,14 +204,14 @@ function editProfile(){
  bindOutfit(modal.querySelector('form'),look=>avatar({nickname:$('#nickname').value,color:$('#profilecolor').value,look}));
 }
 function shell(content,map=false){
- app.innerHTML=`<div class="shell"><div class="sidebar-swipe-edge" aria-hidden="true"></div><button class="sidebar-backdrop" id="sidebar-backdrop" aria-label="사이드바 닫기" tabindex="-1"></button><aside class="sidebar" id="sidebar" aria-label="프로젝트 사이드바"><div class="sidebar-heading">${logo()}<button id="sidebar-close" class="quiet icon-button" aria-label="사이드바 접기">‹</button></div>${map?'<section class="members-section"><div class="side-label">현재 접속중 :  <span id="participant-count">—</span></div><p id="presence-status" class="presence-status">참여자 연결 중...</p><div id="participants"></div></section>':'<div class="workspace-intro">개념어와 일정, 워크플로우를 관리해요.<br>초대 코드로 공동 편집할 수 있어요.</div>'}<button class="navitem" id="help">ⓘ 사용 가이드</button><div class="side-label">${map?(project?.projectType==='workflow'?'워크플로우':project?.projectType==='calendar'?'D-Day':'해시태그'):'워크스페이스'}</div><div id="tags">${map?'':'<p class="muted workspace-note">폴더를 선택하면 프로젝트를 열 수 있어요.</p>'}</div><div class="side-bottom"><button id="profile-settings" class="profile-button" aria-label="개인 설정"><span id="profile-avatar">${avatar(profile)}</span><span><strong id="profile-name">${esc(profile.nickname)}</strong><small>개인 설정</small></span><span aria-hidden="true">⚙</span></button><div class="account-actions"><button id="logout" class="quiet logout-button">로그아웃 ↗</button>${store.cloud?'<button id="delete-account" class="quiet danger">계정 삭제</button>':''}</div></div></aside><main class="workspace ${map?'map-workspace':'projects-workspace'}"><div class="toolbar-container" id="toolbar-container"><header class="topbar" id="workspace-toolbar"><div class="topbar-left"><button id="sidebar-toggle" class="icon-button" aria-controls="sidebar" aria-label="사이드바 펼치기" aria-expanded="false">☰</button><div class="breadcrumb"><small>워크스페이스</small><strong>${map?'<button id="project-title" class="project-title" '+(project.owner===user.uid?'':'disabled')+' title="프로젝트 이름 수정">'+esc(project.name)+'</button>':'프로젝트 폴더'}</strong></div></div><div class="topbar-actions">${planControl()}<button type="button" id="send-issue" class="icon-button issue-button" aria-label="이슈 전송" title="이슈 전송">!</button>${map?'<button id="home">프로젝트 폴더로 이동</button><button id="invite">팀 코드 공유</button>':'<button id="join">＋ 초대 코드로 참여</button>'}</div></header></div>${map&&native()?'<button type="button" id="toolbar-handle" aria-controls="workspace-toolbar" aria-expanded="true" aria-label="상단 메뉴 접기"><span aria-hidden="true"></span></button>':''}<div class="content-view">${content}</div></main></div>`;
+ app.innerHTML=`<div class="shell"><div class="sidebar-swipe-edge" aria-hidden="true"></div><button class="sidebar-backdrop" id="sidebar-backdrop" aria-label="사이드바 닫기" tabindex="-1"></button><aside class="sidebar" id="sidebar" aria-label="프로젝트 사이드바"><div class="sidebar-heading">${logo()}<button id="sidebar-close" class="quiet icon-button" aria-label="사이드바 접기">‹</button></div>${map?'<section class="members-section"><div class="side-label">현재 접속중 :  <span id="participant-count">—</span></div><p id="presence-status" class="presence-status">참여자 연결 중...</p><div id="participants"></div></section>':'<div class="workspace-intro">개념어와 일정을 관리해요.<br>초대 코드로 공동 편집할 수 있어요.</div>'}<button class="navitem" id="help">ⓘ 사용 가이드</button><div class="side-label">${map?(project?.projectType==='calendar'?'D-Day':'해시태그'):'워크스페이스'}</div><div id="tags">${map?'':'<p class="muted workspace-note">폴더를 선택하면 프로젝트를 열 수 있어요.</p>'}</div><div class="side-bottom"><button id="profile-settings" class="profile-button" aria-label="개인 설정"><span id="profile-avatar">${avatar(profile)}</span><span><strong id="profile-name">${esc(profile.nickname)}</strong><small>개인 설정</small></span><span aria-hidden="true">⚙</span></button><div class="account-actions"><button id="logout" class="quiet logout-button">로그아웃 ↗</button>${store.cloud?'<button id="delete-account" class="quiet danger">계정 삭제</button>':''}</div></div></aside><main class="workspace ${map?'map-workspace':'projects-workspace'}"><div class="toolbar-container" id="toolbar-container"><header class="topbar" id="workspace-toolbar"><div class="topbar-left"><button id="sidebar-toggle" class="icon-button" aria-controls="sidebar" aria-label="사이드바 펼치기" aria-expanded="false">☰</button><div class="breadcrumb"><small>워크스페이스</small><strong>${map?'<button id="project-title" class="project-title" '+(project.owner===user.uid?'':'disabled')+' title="프로젝트 이름 수정">'+esc(project.name)+'</button>':'프로젝트 폴더'}</strong></div></div><div class="topbar-actions">${planControl()}<button type="button" id="send-issue" class="icon-button issue-button" aria-label="이슈 전송" title="이슈 전송">!</button>${map?'<button id="home">프로젝트 폴더로 이동</button><button id="invite">팀 코드 공유</button>':'<button id="join">＋ 초대 코드로 참여</button>'}</div></header></div>${map&&native()?'<button type="button" id="toolbar-handle" aria-controls="workspace-toolbar" aria-expanded="true" aria-label="상단 메뉴 접기"><span aria-hidden="true"></span></button>':''}<div class="content-view">${content}</div></main></div>`;
  setSidebar(sidebarOpen);bindToolbar();bindSidebarGestures();refreshPeople();$('#send-issue').onclick=sendIssue;bindPlanControl();
  $('#sidebar-toggle').onclick=()=>setSidebar(!sidebarOpen,true);$('#sidebar-close').onclick=()=>setSidebar(false,true);$('#sidebar-backdrop').onclick=()=>setSidebar(false,true);
  $('#profile-settings').onclick=editProfile;if($('#delete-account'))$('#delete-account').onclick=()=>attempt(confirmAccountDeletion);
  if(map){$('#home').onclick=leaveProject;$('#project-title').onclick=()=>renameProject(project)};
- $('#help').onclick=()=>project?.projectType==='workflow'?dialog('워크플로우','<p>새 카드를 만들고 두 카드를 차례로 눌러 연결해요. 공유한 프로젝트에서는 참여자가 카드를 함께 편집할 수 있어요.</p>','닫기',async()=>{}):project?.projectType==='calendar'
+ $('#help').onclick=()=>project?.projectType==='calendar'
   ? dialog('캘린더 사용 가이드','<p>연간 보기에서 월을 선택하거나 상단의 연월을 눌러 원하는 달로 이동해요.</p><p>날짜를 눌러 일정, D-Day, 할 일을 추가해요. 여러 날에 걸친 일정은 종료일을 지정해요.</p><p>달력의 색상 막대나 목록에서 항목을 눌러 수정하거나 삭제할 수 있어요. 온라인 프로젝트에 초대된 멤버도 함께 편집할 수 있어요.</p>','닫기',async()=>{})
-  : dialog('circle 사용 가이드','<p>개념 추가 버튼으로 개념어를 등록해 주세요. 원을 누르면 메모·태그·색상·크기를 편집할 수 있어요.<br><br>한 손가락으로 이동하고, 두 손가락을 벌리거나 모아 확대·축소하세요.<br>검색 범위를 선택하고 쉼표로 여러 검색어를 구분해 주세요. 태그는 # 없이 검색할 수 있어요.<br>좌측 태그를 누르면 연결선을 켜거나 끌 수 있어요.<br><br>☰ 버튼으로 사이드바를 펼치면 접속중인 참여자와 개인 설정을 볼 수 있습니다.</p>','닫기',async()=>{});
+  : dialog('circle 사용 가이드','<p>개념 추가 버튼으로 개념어를 등록해 주세요. 원을 눌러 개념어를 편집하거나 다른 개념어로 이을 수 있어요. ‘개념어 잇기’를 선택한 뒤 대상 원을 눌러 주세요. 같은 방향으로 다시 선택하면 화살표를 지울 수 있어요.<br><br>한 손가락으로 이동하고, 두 손가락을 벌리거나 모아 확대·축소하세요.<br>검색 범위를 선택하고 쉼표로 여러 검색어를 구분해 주세요. 태그는 # 없이 검색할 수 있어요.<br>좌측 태그를 누르면 연결선을 켜거나 끌 수 있어요.<br><br>☰ 버튼으로 사이드바를 펼치면 접속중인 참여자와 개인 설정을 볼 수 있습니다.</p>','닫기',async()=>{});
  $('#logout').onclick=()=>attempt(async()=>{if(!closeEditor())return;unsubscribe();unprojects();unprofile();stopProjectPresence();if(store.cloud)await store.logout();else{store=await createStore();login()}});
  if(map)$('#invite').onclick=()=>share(project);else $('#join').onclick=join;
 }
@@ -246,15 +247,15 @@ function updateProjects(items){
  if($('.map-title h2'))$('.map-title h2').textContent=current.name;
 }
 function projectIcon(type){
- const shape=type==='workflow'?'<rect x="3" y="4" width="18" height="14" rx="4"/><rect x="27" y="30" width="18" height="14" rx="4"/><path d="M12 18v19h14m-6-6 6 6-6 6" fill="none" stroke-linejoin="round" stroke-linecap="round"/>':type==='calendar'
+ const shape=type==='calendar'
   ? '<rect x="5" y="8" width="38" height="36" rx="6"/><path d="M5 18h38M15 4v8M33 4v8" stroke-linecap="round"/><path d="M13 25h4m5 0h4m5 0h4M13 34h4m5 0h4m5 0h4" stroke-width="4"/>'
   : '<circle cx="24" cy="24" r="20"/><circle cx="24" cy="24" r="11" fill="currentColor" stroke="none"/>';
  return '<svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true" fill="#f6faf3" stroke="currentColor" stroke-width="3">'+shape+'</svg>';
 }
 function projectLabel(type){
- return type==='workflow'?'워크플로우':type==='calendar'?'캘린더':'개념어';
+ return type==='calendar'?'캘린더':'개념어';
 }
-function renderProjects(){shell(`<section class="projects"><div class="eyebrow">PROJECTS</div><div class="projects-header"><div><h1>프로젝트 목록</h1><p>편집할 프로젝트를 선택해 주세요.</p></div>${native()?'':'<button class="primary" id="newproject">＋ 새 프로젝트</button>'}</div><div class="cards">${orderedProjects().map(p=>`<article class="folder"><span class="project-mode ${p.offline?'offline':'online'}">${p.offline?'오프라인':'온라인'}</span><button type="button" class="folder-image" data-open="${esc(p.id)}" aria-label="${esc(p.name)} ${projectLabel(p.projectType)} 프로젝트 열기">${projectIcon(p.projectType)}</button><button class="more" data-share="${esc(p.id)}" aria-label="${esc(p.name)} 초대 옵션">···</button><button class="open" data-open="${esc(p.id)}">${esc(p.name)}</button><span class="muted" style="font-size:11px">${projectLabel(p.projectType)} · ${p.members?.length||1}명 참여</span></article>`).join('')}</div>${projects.length?'':'<div class="empty">등록된 프로젝트가 없어요. 새 프로젝트를 생성해 주세요.</div>'}</section>${native()?'<button type="button" class="primary project-add" id="newproject" aria-label="새 프로젝트 만들기" title="새 프로젝트 만들기"><span aria-hidden="true">+</span></button>':''}`);$('#newproject').onclick=()=>dialog('프로젝트 생성','<fieldset class="project-types"><legend>프로젝트 유형</legend><label><input type="radio" name="projectType" value="concept" checked> 개념어 관리</label><label><input type="radio" name="projectType" value="calendar"> 캘린더</label><label><input type="radio" name="projectType" value="workflow"> 워크플로우</label></fieldset><label for="pname">프로젝트 이름</label><input id="pname" name="name" maxlength="60" required placeholder="예: 업무 자료"><label class="offline-choice"><input type="checkbox" name="offline"> 오프라인 프로젝트로 만들기 (기기에 저장)</label>','프로젝트 만들기',async f=>{if(!f.get('name').trim())throw Error('프로젝트 이름을 입력하세요.');await store.createProject(f.get('name').trim(),user.uid,!!f.get('offline')||navigator.onLine===false,f.get('projectType'))});document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openProject(projects.find(p=>p.id===b.dataset.open)));document.querySelectorAll('[data-share]').forEach(b=>b.onclick=()=>projectOptions(projects.find(p=>p.id===b.dataset.share)))}
+function renderProjects(){shell(`<section class="projects"><div class="eyebrow">PROJECTS</div><div class="projects-header"><div><h1>프로젝트 목록</h1><p>편집할 프로젝트를 선택해 주세요.</p></div>${native()?'':'<button class="primary" id="newproject">＋ 새 프로젝트</button>'}</div><div class="cards">${orderedProjects().map(p=>`<article class="folder"><span class="project-mode ${p.offline?'offline':'online'}">${p.offline?'오프라인':'온라인'}</span><button type="button" class="folder-image" data-open="${esc(p.id)}" aria-label="${esc(p.name)} ${projectLabel(p.projectType)} 프로젝트 열기">${projectIcon(p.projectType)}</button><button class="more" data-share="${esc(p.id)}" aria-label="${esc(p.name)} 초대 옵션">···</button><button class="open" data-open="${esc(p.id)}">${esc(p.name)}</button><span class="muted" style="font-size:11px">${projectLabel(p.projectType)} · ${p.members?.length||1}명 참여</span></article>`).join('')}</div>${projects.length?'':'<div class="empty">등록된 프로젝트가 없어요. 새 프로젝트를 생성해 주세요.</div>'}</section>${native()?'<button type="button" class="primary project-add" id="newproject" aria-label="새 프로젝트 만들기" title="새 프로젝트 만들기"><span aria-hidden="true">+</span></button>':''}`);$('#newproject').onclick=()=>dialog('프로젝트 생성','<fieldset class="project-types"><legend>프로젝트 유형</legend><label><input type="radio" name="projectType" value="concept" checked> 개념어 관리</label><label><input type="radio" name="projectType" value="calendar"> 캘린더</label></fieldset><label for="pname">프로젝트 이름</label><input id="pname" name="name" maxlength="60" required placeholder="예: 업무 자료"><label class="offline-choice"><input type="checkbox" name="offline"> 오프라인 프로젝트로 만들기 (기기에 저장)</label>','프로젝트 만들기',async f=>{if(!f.get('name').trim())throw Error('프로젝트 이름을 입력하세요.');await store.createProject(f.get('name').trim(),user.uid,!!f.get('offline')||navigator.onLine===false,f.get('projectType'))});document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openProject(projects.find(p=>p.id===b.dataset.open)));document.querySelectorAll('[data-share]').forEach(b=>b.onclick=()=>projectOptions(projects.find(p=>p.id===b.dataset.share)))}
 function join(){if(!store.cloud)return toast('팀 참여는 로그인하면 사용할 수 있어요.');dialog('프로젝트 참여','<p>공유받은 초대 코드를 입력하면 프로젝트를 함께 보고 편집할 수 있어요.</p><label for="code">팀 초대 코드</label><input name="code" id="code" required autocomplete="off">','프로젝트 참여',async f=>{await store.join(f.get('code').trim());toast('프로젝트에 참여했습니다.')})}
 function renameProject(p){if(p.owner!==user.uid)return;if(!closeEditor())return;dialog('프로젝트 이름 수정','<label for="project-name">프로젝트 이름</label><input id="project-name" name="name" maxlength="60" required value="'+esc(p.name)+'">','저장',async form=>{const name=form.get('name').trim();if(!name)throw Error('프로젝트 이름을 입력해 주세요.');await store.renameProject(p.id,name,user.uid);toast('프로젝트 이름을 변경했습니다.')})}
 function projectOptions(p){
@@ -264,7 +265,7 @@ function projectOptions(p){
  $('#option-close').dataset.projectId=p.id;$('#option-close').onclick=()=>modal.close();if($('#option-online'))$('#option-online').onclick=()=>dialog('온라인 프로젝트로 전환','<p>이 기기에 저장된 내용을 계정의 온라인 프로젝트로 올립니다. 전환이 완료된 후에는 인터넷 연결이 있어야 열 수 있습니다. 전환에 실패하면 기기 원본은 유지됩니다.</p>','전환',async()=>{await store.convertOfflineProject(p.id);toast('온라인 프로젝트로 전환했습니다.')});
  $('#option-invite').onclick=()=>{if(!owned)return;modal.close();share(p)};
  $('#option-rename').onclick=()=>{if(!owned)return;modal.close();renameProject(p)};
- $('#option-delete').onclick=()=>{if(!owned)return;modal.close();dialog('프로젝트 삭제',`<p><strong>${esc(p.name)}</strong> 프로젝트와 그 안의 ${p.projectType==='workflow'?'카드와 연결선을':p.projectType==='calendar'?'일정·D-Day·할 일을':'개념·메모를'} 모두 삭제해요. 다른 참여자도 더 이상 접근할 수 없으며 되돌릴 수 없습니다.</p>`,'삭제',async()=>{await store.deleteProject(p.id,user.uid);toast('프로젝트를 삭제했습니다.')})};
+ $('#option-delete').onclick=()=>{if(!owned)return;modal.close();dialog('프로젝트 삭제',`<p><strong>${esc(p.name)}</strong> 프로젝트와 그 안의 ${p.projectType==='calendar'?'일정·D-Day·할 일을':'개념·메모를'} 모두 삭제해요. 다른 참여자도 더 이상 접근할 수 없으며 되돌릴 수 없습니다.</p>`,'삭제',async()=>{await store.deleteProject(p.id,user.uid);toast('프로젝트를 삭제했습니다.')})};
  modal.showModal();
 }
 async function share(p){
@@ -278,13 +279,7 @@ async function share(p){
  });
 }
 function openProject(p,fromDevice=false){if(!p.offline&&navigator.onLine===false)return toast('온라인 프로젝트는 오프라인에서 열 수 없습니다.');if(p.deleting)return projectOptions(p);recordVisit(p.id);stopProjectPresence();if(compact())sidebarOpen=false;project=p;selected=null;filter='';searchMode='all';activeTags.clear();tagColors.clear();nodeLayers.clear();layerSequence=0;nodes=[];camera={x:0,y:0,z:1};
- if(p.projectType==='workflow'){
-  unsubscribe();
-  shell('<section class="flow"></section>',true);
-  startProjectPresence();
-  unsubscribe=openWorkflow({panel:$('.flow'),pid:p.id,store,toast});
-  return;
- }
+ linkSource=null;
  if(p.projectType==='calendar'){
   unsubscribe();
   shell('<div class="calendar-view"></div>',true);
@@ -292,7 +287,13 @@ function openProject(p,fromDevice=false){if(!p.offline&&navigator.onLine===false
   unsubscribe=mountCalendar({fromDevice,device:calendarDevice,root:$('.calendar-view'),left:$('#tags'),pid:p.id,store,dialog,modal,esc,attempt,onError:error=>toast(friendlyError(error))});
   return;
  }
- shell(`<div class="canvas" id="canvas"><div class="world" id="world"><svg class="edges" id="edges"></svg><div id="nodes"></div></div><div class="searchbox"><div class="search-inner"><details class="scope"><summary id="search-mode" aria-label="검색 범위">통합</summary><div><button data-mode="all" aria-pressed="true">통합</button><button data-mode="name">개념어</button><button data-mode="tag">태그</button></div></details><input id="search" aria-label="개념 또는 해시태그 검색" placeholder="검색어를 입력해 주세요..."><button id="clear" aria-label="검색 초기화">×</button></div><div class="search-help" id="searchhelp">여러 검색어는 쉼표로 구분해 주세요.</div></div><div class="map-title"><div class="eyebrow" style="margin-bottom:10px">PROJECT</div><h2>${esc(p.name)}</h2><p id="count"></p></div><div class="bottom-tools"><div><div class="hint">드래그하여 이동 · 스크롤하여 확대/축소</div><div class="toolgroup"><button id="minus" aria-label="축소">−</button><span class="zoom" id="zoom">100%</span><button id="plus" aria-label="확대">＋</button><span style="color:#ddd">│</span><button id="fit" aria-label="전체 보기">⛶</button></div></div><button class="primary concept-add" id="add" aria-label="개념어 만들기" title="개념어 만들기"><span aria-hidden="true">+</span></button></div></div>`,true);bindCanvas();startProjectPresence();let first=true;unsubscribe();unsubscribe=store.watchNodes(p.id,ns=>{nodes=ns;draw();if(first){fit(nodes);first=false}},e=>toast(friendlyError(e)));$('#add').onclick=()=>{if(!closeEditor())return;const rect=$('#canvas').getBoundingClientRect();edit({id:newId(),name:'',memo:'',tags:[],color:colors[0],size:150,x:(rect.width/2-camera.x)/camera.z,y:(rect.height/2-camera.y)/camera.z},true)}}
+ shell(`<div class="canvas" id="canvas"><div class="world" id="world"><svg class="edges" id="edges"></svg><div id="nodes"></div></div><div class="searchbox"><div class="search-inner"><details class="scope"><summary id="search-mode" aria-label="검색 범위">통합</summary><div><button data-mode="all" aria-pressed="true">통합</button><button data-mode="name">개념어</button><button data-mode="tag">태그</button></div></details><input id="search" aria-label="개념 또는 해시태그 검색" placeholder="검색어를 입력해 주세요..."><button id="clear" aria-label="검색 초기화">×</button></div><div class="search-help" id="searchhelp">여러 검색어는 쉼표로 구분해 주세요.</div></div><div class="map-title"><div class="eyebrow" style="margin-bottom:10px">PROJECT</div><h2>${esc(p.name)}</h2><p id="count"></p></div><div class="bottom-tools"><div><div class="hint">드래그하여 이동 · 스크롤하여 확대/축소</div><div class="toolgroup"><button id="minus" aria-label="축소">−</button><span class="zoom" id="zoom">100%</span><button id="plus" aria-label="확대">＋</button><span style="color:#ddd">│</span><button id="fit" aria-label="전체 보기">⛶</button></div></div><button class="primary concept-add" id="add" aria-label="개념어 만들기" title="개념어 만들기"><span aria-hidden="true">+</span></button></div></div>`,true);bindCanvas();startProjectPresence();let first=true;unsubscribe();unsubscribe=store.watchNodes(p.id,ns=>{nodes=conceptRows(ns);if(linkSource&&!nodes.some(n=>n.id===linkSource))cancelLink();draw();if(first){fit(nodes);first=false}},e=>toast(friendlyError(e)));$('#add').onclick=()=>{cancelLink();if(!closeEditor())return;
+ const rect=$('#canvas').getBoundingClientRect();
+ const spot=freePosition(nodes,(rect.width/2-camera.x)/camera.z,(rect.height/2-camera.y)/camera.z,150);
+ const draft={id:newId(),name:'',memo:'',tags:[],color:colors[0],size:150,...spot};
+ const px=spot.x*camera.z+camera.x,py=spot.y*camera.z+camera.y;
+ if(nodes.length&&(px<75||px>rect.width-75||py<90||py>rect.height-90))fit([...nodes,draft]);
+ edit(draft,true)}}
 const views = new WeakMap();
 function sceneNodes(){
  if(!editorDraft)return nodes;
@@ -362,10 +363,11 @@ function draw(){
  container.innerHTML=list.map(n=>{
   const match=query.matches(n);
   if(match)found.push(n);
-  return `<button class="node ${!match?'dim':''} ${selected===n.id?'selected':''}" data-node="${esc(n.id)}" aria-label="${esc(n.name)} 메모 편집" style="z-index:${nodeLayers.get(n.id)||0};left:${n.x-n.size/2}px;top:${n.y-n.size/2}px;width:${n.size}px;height:${n.size}px;--node-label-size:${Math.max(14,n.size*20/150)}px;--node-tag-size:${Math.max(11,n.size*12/150)}px;--node-gap:${n.size/22}px;background:${safeColor(n.color)};color:${textColor(n.color)}"><strong>${esc(n.name)}</strong><small>${query.labels(n).map(t=>'#'+esc(t)).join('　')}</small></button>`;
+  return `<button class="node ${!match?'dim':''} ${selected===n.id?'selected':linkSource===n.id?'link-origin':''}" data-node="${esc(n.id)}" aria-label="${esc(n.name)} 개념어 작업" style="z-index:${nodeLayers.get(n.id)||0};left:${n.x-n.size/2}px;top:${n.y-n.size/2}px;width:${n.size}px;height:${n.size}px;--node-label-size:${Math.max(14,n.size*20/150)}px;--node-tag-size:${Math.max(11,n.size*12/150)}px;--node-gap:${n.size/22}px;background:${safeColor(n.color)};color:${textColor(n.color)}"><strong>${esc(n.name)}</strong><small>${query.labels(n).map(t=>'#'+esc(t)).join('　')}</small></button>`;
  }).join('');
  const items=new Map(list.map((node,i)=>[node.id,{node,button:container.children[i]}]));
- const updateEdges=renderEdges($('#edges'),groups,color,esc);
+ const svg=$('#edges'),updateTags=renderEdges(svg,groups,color,esc),updateArrows=renderArrows(svg,items);
+ const updateEdges=id=>{updateTags(id);updateArrows(id)};
  views.set(container,{items,updateEdges});
  $('#count').textContent=`${list.length}개의 개념`;
  renderTags(counts,color);
@@ -386,6 +388,61 @@ function transform(animate=false){$('#world')?.classList.toggle('animate',animat
 function fit(list){if(!list.length)return;const el=$('#canvas');let left=Math.min(...list.map(n=>n.x-n.size/2)),right=Math.max(...list.map(n=>n.x+n.size/2)),top=Math.min(...list.map(n=>n.y-n.size/2)),bottom=Math.max(...list.map(n=>n.y+n.size/2));const width=el.clientWidth-($('#editor')?Math.min(350,el.clientWidth-5):0);camera.z=Math.max(.02,Math.min(1.3,(Math.max(100,width-100))/(right-left),Math.max(100,el.clientHeight-250)/(bottom-top)));camera.x=width/2-(left+right)/2*camera.z;camera.y=el.clientHeight/2+35-(top+bottom)/2*camera.z;transform(true)}
 function search(){filter=$('#search').value.trim();const found=draw();$('#searchhelp').textContent=filter?(found.length?`${found.length}개의 개념을 찾았어요!`:'일치하는 개념이 없어요'):'여러 검색어는 쉼표로 구분해 주세요.';if(found.length)fit(found)}
 function zoom(f,x,y){const old=camera.z;camera.z=Math.max(.02,Math.min(3,old*f));camera.x=x-(x-camera.x)*camera.z/old;camera.y=y-(y-camera.y)*camera.z/old;transform()}
+let linkSource=null;
+function cancelLink(){
+ if(!linkSource)return;
+ linkSource=null;
+ $('.link-prompt')?.remove();
+ $('#canvas')?.classList.remove('linking');
+ $('.link-origin')?.classList.remove('link-origin');
+}
+function chooseConcept(id){
+ const n=dragNode(id);
+ if(!n||editorDraft?.id===id)return;
+ if(linkSource){
+  const from=dragNode(linkSource),pid=project.id;
+  cancelLink();
+  if(!from||from.id===id)return;
+  const add=!from.targets.includes(id);
+  const save=async()=>{
+   await store.setArrow(pid,from.id,id,add,from.targets);
+   if(project?.id===pid)toast(add?'화살표로 이었어요.':'화살표를 지웠어요.');
+  };
+  if(add)attempt(save);
+  else dialog('화살표 지우기',`<p class="arrow-pair">${esc(from.name)} → ${esc(n.name)}</p><p>두 개념어는 그대로 두고 이 방향의 화살표만 지울까요?</p>`,'지우기',save);
+  return;
+ }
+ if(editorDraft&&!closeEditor())return;
+ const pencil='M5 15 16 4a2.8 2.8 0 0 1 4 4L9 19l-5 1zM14 6l4 4';
+ const arrow='M3 17a3 3 0 1 0 6 0a3 3 0 1 0-6 0M6 14V9a3 3 0 0 1 3-3h12m-4-4 4 4-4 4';
+ const option=(key,path,title,caption)=>`<button type="button" data-concept-action="${key}">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>
+  <span><b>${title}</b><small>${caption}</small></span><span aria-hidden="true">›</span></button>`;
+ modal.oncancel=modal.onclose=null;
+ modal.setAttribute('aria-label','개념어 작업');
+ modal.innerHTML=`<section class="concept-actions"><header><i style="background:${safeColor(n.color)}"></i>
+  <h2>${esc(n.name)}</h2><button aria-label="닫기" type="button">×</button></header>
+  ${option('edit',pencil,'개념어 편집','이름, 메모, 태그와 모양 변경')}
+  ${option('link',arrow,'개념어 잇기','다른 원으로 화살표 연결 또는 해제')}</section>`;
+ modal.querySelector('header button').onclick=()=>modal.close();
+ for(const button of modal.querySelectorAll('[data-concept-action]'))button.onclick=()=>{
+  modal.close();
+  const current=dragNode(id);
+  if(!current)return toast('이미 삭제된 개념어예요.');
+  if(button.dataset.conceptAction==='edit')return edit(current);
+  if(nodes.length<2)return toast('먼저 다른 개념어를 하나 더 만들어 주세요.');
+  linkSource=id;
+  const canvas=$('#canvas'),prompt=document.createElement('div');
+  prompt.className='link-prompt';
+  prompt.innerHTML=`<span role="status"><b>${esc(current.name)} →</b> 연결할 원을 선택하세요</span><button type="button">취소</button>`;
+  prompt.querySelector('button').onclick=cancelLink;
+  canvas.append(prompt);canvas.classList.add('linking');
+  const source=views.get($('#nodes'))?.items.get(id)?.button;
+  source?.classList.add('link-origin');
+  source?.focus({preventScroll:true});
+ };
+ modal.showModal();
+}
 function bindCanvas(){
  const c=$('#canvas'),pointers=new Map();let drag=null,pinch=null;
  const point=e=>({x:e.clientX,y:e.clientY});
@@ -400,7 +457,7 @@ function bindCanvas(){
   if(n&&(!editorDraft?.isNew||editorDraft.id!==n.id))attempt(()=>store.moveNode(project.id,n.id,n.x,n.y));
  }
  c.onpointerdown=e=>{
-  if(e.button!==0||e.target.closest('.searchbox,.bottom-tools'))return;
+  if(e.button!==0||e.target.closest('.searchbox,.bottom-tools,.link-prompt'))return;
   e.preventDefault();window.getSelection()?.removeAllRanges();pointers.set(e.pointerId,point(e));c.setPointerCapture(e.pointerId);
   if(pointers.size>=2){persistDrag();drag=null;startPinch();return}
   const b=e.target.closest('[data-node]'),n=b?dragNode(b.dataset.node):null;if(n)touchNode(n.id);
@@ -426,14 +483,15 @@ function bindCanvas(){
   }else if(drag){
    const d=drag;persistDrag();drag=null;
    if(!cancelled&&!d.moved){
-    if(d.id){const n=dragNode(d.id);if(n&&editorDraft?.id!==d.id&&closeEditor())edit(n)}
+    if(d.id)chooseConcept(d.id);
+    else if(linkSource)cancelLink();
     else if($('#editor'))closeEditor();
    }
   }
   if(c.hasPointerCapture(e.pointerId))c.releasePointerCapture(e.pointerId);
  }
  c.onpointerup=e=>endPointer(e);c.onpointercancel=e=>endPointer(e,true);c.onlostpointercapture=e=>endPointer(e,true);
- c.onkeydown=e=>{const b=e.target.closest('[data-node]');if(b&&(e.key==='Enter'||e.key===' ')){e.preventDefault();if(editorDraft?.id!==b.dataset.node&&closeEditor())edit(dragNode(b.dataset.node))}};
+ c.onkeydown=e=>{const b=e.target.closest('[data-node]');if(b&&(e.key==='Enter'||e.key===' ')){e.preventDefault();chooseConcept(b.dataset.node)}};
  c.addEventListener('wheel',e=>{e.preventDefault();const r=c.getBoundingClientRect();zoom(Math.exp(-e.deltaY*.0015),e.clientX-r.left,e.clientY-r.top)},{passive:false});
  $('#plus').onclick=()=>zoom(1.2,c.clientWidth/2,c.clientHeight/2);$('#minus').onclick=()=>zoom(1/1.2,c.clientWidth/2,c.clientHeight/2);$('#fit').onclick=()=>fit(matches());
  const scope=$('.scope');
@@ -449,10 +507,11 @@ function bindCanvas(){
 
 let dirty=false;
 function closeEditor(){if(editorSaving)return false;if(dirty&&!confirm('저장하지 않은 변경 사항을 닫을까요?'))return false;$('#editor')?.remove();$('.content-view')?.classList.remove('editing');dirty=false;selected=null;editorDraft=null;draw();return true}
-function edit(n,isNew=false){touchNode(n.id);selected=n.id;editorDraft={id:n.id,isNew,origin:{...n},fields:{name:n.name,memo:n.memo,tags:[...n.tags],color:safeColor(n.color),size:n.size}};draw();if(compact())setSidebar(false);const panel=document.createElement(compact()?'dialog':'aside');panel.className='editor';panel.id='editor';panel.setAttribute('aria-label',isNew?'개념어 만들기':'개념 편집');panel.innerHTML=`<div class="editor-head"><h2>${isNew?'개념어 만들기':'개념 편집'}</h2><button class="quiet" id="closeeditor" aria-label="편집 닫기">×</button></div><div class="preview-circle" id="preview" style="background:${safeColor(n.color)};color:${textColor(n.color)}">${esc(n.name||'새 개념어')}</div><form id="editform"><label for="nname">개념 이름</label><input id="nname" name="name" maxlength="80" required value="${esc(n.name)}" placeholder="개념어 이름을 입력해 주세요."><label for="memo">내용</label><textarea id="memo" name="memo" rows="7" maxlength="20000" placeholder="개념어에 대한 설명을 입력해 주세요.">${esc(n.memo)}</textarea><label for="ntags">해시태그</label><input id="ntags" name="tags" value="${esc(n.tags.map(t=>'#'+t).join(' '))}" placeholder="#아이디어 #학습"><p class="muted" style="font-size:10px">공백 또는 쉼표로 태그를 구분하세요.</p><label>원의 색상</label><div class="swatches">${colors.map((c,i)=>`<button type="button" aria-label="색상 ${i+1}" class="swatch ${c===n.color?'chosen':''}" data-color="${c}" style="background:${c}"></button>`).join('')}</div><div class="color-panel"><label for="customcolor">직접 선택 · RGB</label><div class="color-picker-row"><input type="color" id="customcolor" aria-label="색상 패널 열기" value="${safeColor(n.color)}"><output id="colorhex">${safeColor(n.color).toUpperCase()}</output></div><div class="rgb-fields">${toRGB(n.color).map((value,i)=>`<label for="rgb${i}">${['R','G','B'][i]}<input type="number" id="rgb${i}" data-channel="${i}" min="0" max="255" step="1" required value="${value}" inputmode="numeric"></label>`).join('')}</div></div><label for="size">원의 크기 <span id="sizeval" class="muted">${n.size}px</span></label><input type="range" min="90" max="250" step="1" name="size" id="size" value="${n.size}"><div class="editor-actions"><button type="button" class="quiet danger" id="delete" ${isNew?'disabled':''}>삭제</button><button class="primary">저장하기</button></div></form>`;$('.content-view').append(panel);$('.content-view').classList.add('editing');if(panel.tagName==='DIALOG'){panel.showModal();panel.oncancel=e=>{e.preventDefault();closeEditor()};panel.addEventListener('click',e=>{if(e.target===panel){const r=panel.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeEditor()}})}let color=safeColor(n.color);const updateDraft=()=>{if(!editorDraft||editorDraft.id!==n.id)return;editorDraft.fields={name:$('#nname').value,memo:$('#memo').value,tags:[...new Set($('#ntags').value.split(/[\s,#]+/).filter(Boolean))].slice(0,20),color,size:Number($('#size').value)};const preview=$('#preview');preview.textContent=$('#nname').value||'새 개념어';preview.style.background=color;preview.style.color=textColor(color);preview.style.width=$('#size').value+'px';preview.style.height=$('#size').value+'px';preview.style.fontSize='16px';$('#sizeval').textContent=$('#size').value+'px';draw()};const applyColor=value=>{color=safeColor(value);dirty=true;$('#customcolor').value=color;$('#colorhex').textContent=color.toUpperCase();toRGB(color).forEach((value,i)=>{$('#rgb'+i).value=value});document.querySelectorAll('.swatch').forEach(b=>b.classList.toggle('chosen',b.dataset.color===color));$('#preview').style.background=color;$('#preview').style.color=textColor(color);updateDraft()};$('#customcolor').oninput=e=>applyColor(e.target.value);document.querySelectorAll('[data-channel]').forEach(input=>input.oninput=()=>{const fields=[0,1,2].map(i=>$('#rgb'+i));if(fields.every(f=>f.value!==''&&f.checkValidity()))applyColor(fromRGB(fields.map(f=>Number(f.value))))});$('#closeeditor').onclick=closeEditor;$('#editform').oninput=event=>{dirty=true;if(event?.target!==$('#memo'))updateDraft()};updateDraft();document.querySelectorAll('[data-color]').forEach(b=>b.onclick=()=>{applyColor(b.dataset.color)});$('#editform').onsubmit=e=>{e.preventDefault();attempt(async()=>{if(!$('#nname').value.trim())throw Error('개념 이름을 입력하세요.');const data={name:$('#nname').value.trim(),memo:$('#memo').value,tags:[...new Set($('#ntags').value.split(/[\s,#]+/).filter(Boolean))].slice(0,20),color,size:Number($('#size').value)};const b=e.submitter||$('#editform button.primary');b.disabled=true;editorSaving=true;try{await store.saveNode(project.id,n.id,isNew?{...data,x:editorDraft.origin.x,y:editorDraft.origin.y}:data,isNew);dirty=false;editorSaving=false;closeEditor();toast('개념을 저장했습니다.')}finally{editorSaving=false;b.disabled=false}})};$('#delete').onclick=()=>{if(editorSaving)return;if(confirm('이 개념과 메모를 삭제할까요?'))attempt(async()=>{await store.deleteNode(project.id,n.id);dirty=false;closeEditor();toast('개념을 삭제했습니다.')})}}
+function edit(n,isNew=false){touchNode(n.id);selected=n.id;editorDraft={id:n.id,isNew,origin:{...n},fields:{name:n.name,memo:n.memo,tags:[...n.tags],color:safeColor(n.color),size:n.size}};draw();if(compact())setSidebar(false);const panel=document.createElement(compact()?'dialog':'aside');panel.className='editor';panel.id='editor';panel.setAttribute('aria-label',isNew?'개념어 만들기':'개념 편집');panel.innerHTML=`<div class="editor-head"><h2>${isNew?'개념어 만들기':'개념 편집'}</h2><button class="quiet" id="closeeditor" aria-label="편집 닫기">×</button></div><div class="preview-circle" id="preview" style="background:${safeColor(n.color)};color:${textColor(n.color)}">${esc(n.name||'새 개념어')}</div><form id="editform"><label for="nname">개념 이름</label><input id="nname" name="name" maxlength="80" required value="${esc(n.name)}" placeholder="개념어 이름을 입력해 주세요."><label for="memo">내용</label><textarea id="memo" name="memo" rows="7" maxlength="20000" placeholder="개념어에 대한 설명을 입력해 주세요.">${esc(n.memo)}</textarea><label for="ntags">해시태그</label><input id="ntags" name="tags" value="${esc(n.tags.map(t=>'#'+t).join(' '))}" placeholder="#아이디어 #학습"><p class="muted" style="font-size:10px">공백 또는 쉼표로 태그를 구분하세요.</p><label>원의 색상</label><div class="swatches">${colors.map((c,i)=>`<button type="button" aria-label="색상 ${i+1}" class="swatch ${c===n.color?'chosen':''}" data-color="${c}" style="background:${c}"></button>`).join('')}</div><div class="color-panel"><label for="customcolor">직접 선택 · RGB</label><div class="color-picker-row"><input type="color" id="customcolor" aria-label="색상 패널 열기" value="${safeColor(n.color)}"><output id="colorhex">${safeColor(n.color).toUpperCase()}</output></div><div class="rgb-fields">${toRGB(n.color).map((value,i)=>`<label for="rgb${i}">${['R','G','B'][i]}<input type="number" id="rgb${i}" data-channel="${i}" min="0" max="255" step="1" required value="${value}" inputmode="numeric"></label>`).join('')}</div></div><label for="size">원의 크기 <span id="sizeval" class="muted">${n.size}px</span></label><input type="range" min="90" max="250" step="1" name="size" id="size" value="${n.size}"><div class="editor-actions"><button type="button" class="quiet danger" id="delete" ${isNew?'disabled':''}>삭제</button><button class="primary">저장하기</button></div></form>`;$('.content-view').append(panel);$('.content-view').classList.add('editing');if(panel.tagName==='DIALOG'){panel.showModal();panel.oncancel=e=>{e.preventDefault();closeEditor()};panel.addEventListener('click',e=>{if(e.target===panel){const r=panel.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeEditor()}})}let color=safeColor(n.color);const updateDraft=()=>{if(!editorDraft||editorDraft.id!==n.id)return;editorDraft.fields={name:$('#nname').value,memo:$('#memo').value,tags:[...new Set($('#ntags').value.split(/[\s,#]+/).filter(Boolean))].slice(0,20),color,size:Number($('#size').value)};const preview=$('#preview');preview.textContent=$('#nname').value||'새 개념어';preview.style.background=color;preview.style.color=textColor(color);preview.style.width=$('#size').value+'px';preview.style.height=$('#size').value+'px';preview.style.fontSize='16px';$('#sizeval').textContent=$('#size').value+'px';draw()};const applyColor=value=>{color=safeColor(value);dirty=true;$('#customcolor').value=color;$('#colorhex').textContent=color.toUpperCase();toRGB(color).forEach((value,i)=>{$('#rgb'+i).value=value});document.querySelectorAll('.swatch').forEach(b=>b.classList.toggle('chosen',b.dataset.color===color));$('#preview').style.background=color;$('#preview').style.color=textColor(color);updateDraft()};$('#customcolor').oninput=e=>applyColor(e.target.value);document.querySelectorAll('[data-channel]').forEach(input=>input.oninput=()=>{const fields=[0,1,2].map(i=>$('#rgb'+i));if(fields.every(f=>f.value!==''&&f.checkValidity()))applyColor(fromRGB(fields.map(f=>Number(f.value))))});$('#closeeditor').onclick=closeEditor;$('#editform').oninput=event=>{dirty=true;if(event?.target!==$('#memo'))updateDraft()};updateDraft();document.querySelectorAll('[data-color]').forEach(b=>b.onclick=()=>{applyColor(b.dataset.color)});$('#editform').onsubmit=e=>{e.preventDefault();attempt(async()=>{if(!$('#nname').value.trim())throw Error('개념 이름을 입력하세요.');const data={name:$('#nname').value.trim(),memo:$('#memo').value,tags:[...new Set($('#ntags').value.split(/[\s,#]+/).filter(Boolean))].slice(0,20),color,size:Number($('#size').value)};const b=e.submitter||$('#editform button.primary');b.disabled=true;editorSaving=true;try{await store.saveNode(project.id,n.id,isNew?{...data,x:editorDraft.origin.x,y:editorDraft.origin.y}:data,isNew);dirty=false;editorSaving=false;closeEditor();toast('개념을 저장했습니다.')}finally{editorSaving=false;b.disabled=false}})};$('#delete').onclick=()=>{if(editorSaving)return;if(confirm('이 개념과 메모, 연결된 화살표를 삭제할까요?'))attempt(async()=>{await store.deleteNode(project.id,n.id,nodes.filter(row=>!row.implicitLinks&&row.targets?.includes(n.id)).map(row=>row.id));dirty=false;closeEditor();toast('개념을 삭제했습니다.')})}}
 function handleAppBack(){
  if(accountDeletionBusy)return true;
  if(modal.open){modal.close();return true}
+ if(linkSource){cancelLink();return true}
  if($('#editor')){closeEditor();return true}
  if($('#search')?.value){$('#search').value='';search();return true}
  if(sidebarOpen&&compact()){setSidebar(false);return true}
@@ -460,7 +519,7 @@ function handleAppBack(){
  return false;
 }
 window.addEventListener('circle:back',event=>{if(handleAppBack())event.preventDefault()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!modal.open){if($('#editor'))closeEditor();else if(sidebarOpen&&compact())setSidebar(false,true);else if($('#search')){$('#search').value='';search()}}});window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!modal.open){if(linkSource)cancelLink();else if($('#editor'))closeEditor();else if(sidebarOpen&&compact())setSidebar(false,true);else if($('#search')){$('#search').value='';search()}}});window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
 document.addEventListener('visibilitychange',()=>{updatePresenceActivity();});
 window.addEventListener('online',()=>{updatePresenceActivity();presence?.refresh()});
 window.addEventListener('offline',updatePresenceActivity);

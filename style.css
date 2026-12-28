@@ -515,19 +515,7 @@ html.native-app{color-scheme:only light}
 .scope div button{display:block;text-align:left;width:100%;padding:8px 12px;color:#264d39}
 .scope button:hover,.scope button[aria-pressed=true]{background:#e5f1e4}
 .scope button[aria-pressed=true]:after{content:'✓';float:right}
-.content-view>.flow{display:flex;flex-direction:column;gap:10px;width:100%;height:100%;padding:clamp(10px,2vw,24px);overflow:auto}
-.flow header,.flow footer,.flow section{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:13px}
-.flow strong{font-size:20px}
-.flow button{white-space:nowrap;padding:9px}
 .cal-settings select{min-width:0;max-width:100%;flex:1;border:1px solid var(--line);background:white;border-radius:10px;padding:10px 4px;color:#264d39}
-.flow p,.flow footer span{font-size:12px;margin:0;color:var(--muted)}
-.flow-scroll{flex:1;min-height:180px;overflow:auto;border:1px solid var(--line);border-radius:14px;overscroll-behavior:contain}
-.flow-board{position:relative;background:radial-gradient(#d2ddcf 1px,transparent 1px) 0 0/18px 18px #f7faf5}
-.flow-board button{position:absolute;width:168px;height:80px;display:grid;text-align:left;box-shadow:0 3px 6px #24392712;touch-action:none;cursor:grab;background:white;border-left:5px solid #46815a}
-.flow-board button{align-content:center;overflow:hidden;overflow-wrap:anywhere;white-space:normal;font-weight:600}
-.flow-board button[aria-pressed=true]{outline:3px solid #40775e}
-.flow-board button>*{overflow:hidden;text-overflow:ellipsis}
-.flow-board small{color:var(--muted)}
 
 /* Credit shop and profile cosmetics */
 .coin-dot{display:inline-block;width:12px;height:12px;margin-right:6px;border-radius:50%;background:#ffce32;box-shadow:inset 0 0 0 1px #dfaa18;vertical-align:-1px}
@@ -553,18 +541,14 @@ html.native-app{color-scheme:only light}
 [data-theme=lagoon]{--paper:#ecf8f9;--side:#d3edef;--green:#156779;--ink:#144759}
 [data-theme=peach]{--paper:#fff6ee;--side:#ffe3d3;--green:#a74834;--ink:#662f28}
 [data-theme=lilac]{--paper:#f7f4ff;--side:#e7e1fa;--green:#60509c;--ink:#443467}
-html[data-theme]:not([data-theme=""]) :is(.sidebar,.topbar,.shop-tabs,.sample,.flow-board){background-color:var(--side);color:var(--ink)}
-html[data-theme]:not([data-theme=""]) :is(.workspace,.projects,.canvas,.calendar-view,.flow,dialog,.content-view){background-color:var(--paper);color:var(--ink)}
+html[data-theme]:not([data-theme=""]) :is(.sidebar,.topbar,.shop-tabs,.sample){background-color:var(--side);color:var(--ink)}
+html[data-theme]:not([data-theme=""]) :is(.workspace,.projects,.canvas,.calendar-view,dialog,.content-view){background-color:var(--paper);color:var(--ink)}
 html[data-theme]:not([data-theme=""]) :is(button.primary,.purse,.project-add,.concept-add){background:var(--green);color:white}
 html[data-theme]:not([data-theme=""]) :is(.logo,.navitem,.breadcrumb,.projects h1,#plan-button.usage){color:var(--ink)}
 .project-types{flex-wrap:wrap}
 .project-types label{min-width:110px}
-.flow footer{flex-wrap:wrap}
-.flow-board button{color:#24392d}
-.flow-board svg{position:absolute;inset:0;pointer-events:none}
-.flow-board button:focus-visible{outline:3px solid var(--green)}
 #modal .shop-tabs button:not([aria-pressed=true]){background:transparent;box-shadow:none}
-@media(max-width:480px){.flow section button{font-size:12px}.sample{width:56px;height:56px}.flow footer span{width:100%}}
+@media(max-width:480px){.sample{width:56px;height:56px}}
 
 /* Each preview inherits the same palette as its project folder. */
 [data-theme=lagoon]{--folder:#c4e7ed;--folder-edge:#79b8c3}
@@ -626,3 +610,24 @@ html[data-theme]:not([data-theme=""]) .project-mode.online{background:var(--gree
 @keyframes fx-bubble{0%{transform:translateY(6px) scale(.4);opacity:.5}45%{transform:translateY(0) scale(1);opacity:1}100%{transform:translateY(-5px) scale(.6);opacity:0}}
 @keyframes fx-fly{0%,100%{opacity:.3;transform:translate(2px,2px) scale(.6)}50%{opacity:1;transform:translate(-3px,-3px) scale(1.1)}}
 @media(prefers-reduced-motion:reduce){.avatar .fx,.avatar .fx:before,.avatar .fx:after{animation:none}}
+
+/* Concept actions and directed links */
+.concept-actions header{display:flex;align-items:center;gap:12px;margin:0 0 16px}
+.concept-actions header i{flex:0 0 28px;height:28px;border-radius:50%;border:1px solid #14271a22;box-shadow:0 0 0 3px white}
+#modal .concept-actions h2{font-size:20px;overflow-wrap:anywhere;flex:1;margin:0}
+#modal .concept-actions header button{background:transparent;border:none;font-size:24px;padding:6px 10px}
+#modal [data-concept-action]{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:15px 13px;border:1px solid var(--line);border-radius:16px;background:white;color:var(--ink);margin-top:10px}
+#modal [data-concept-action] svg{width:40px;height:40px;flex:none;background:var(--side);color:var(--green);padding:9px;border-radius:13px;stroke:currentColor;stroke-width:1.9;fill:none;stroke-linejoin:round;stroke-linecap:round}
+#modal [data-concept-action=link] svg{background:var(--green);color:white}
+#modal [data-concept-action] b{display:block;font-size:16px}
+#modal [data-concept-action] small{display:block;font-size:12px;margin-top:4px;color:var(--muted);word-break:keep-all}
+#modal [data-concept-action] span:last-child{margin-left:auto;font-size:22px;color:var(--green)}
+#modal [data-concept-action]:is(:hover,:focus-visible){border-color:var(--green);box-shadow:0 2px 8px #234b3a18}
+.concept-arrow{fill:none;stroke:var(--green);stroke-width:3.5;stroke-linecap:round}
+.linking .node{cursor:crosshair}
+.linking .node:is(.link-origin,:hover,:focus-visible){outline:4px solid var(--green);outline-offset:5px;opacity:1}
+.link-prompt{position:absolute;z-index:8;left:50%;transform:translateX(-50%);bottom:calc(88px + env(safe-area-inset-bottom,0px));width:max-content;max-width:94%;display:flex;align-items:center;gap:12px;padding:7px 8px 7px 16px;border-radius:18px;background:var(--green);color:white;box-shadow:0 5px 16px #14322426;font-size:14px;line-height:1.5}
+.link-prompt span{min-width:0}
+.link-prompt b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:min(55vw,320px)}
+.link-prompt button{flex:none;background:white;color:var(--green);padding:10px 14px;border-radius:12px}
+.arrow-pair{overflow-wrap:anywhere;font-weight:600}
