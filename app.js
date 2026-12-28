@@ -12,7 +12,7 @@ const $=s=>document.querySelector(s), app=$('#app'), modal=$('#modal');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let calendarDevice;
 let store,user,projects=[],project,nodes=[],unsubscribe=()=>{},unprojects=()=>{},selected=null,filter='',camera={x:0,y:0,z:1},toastTimer,editorDraft=null;
-let releaseConfig={version:'1.3.2'},pendingConsent=false,restoring=false,accountDeletionBusy=false;
+let releaseConfig={version:'1.3.3'},pendingConsent=false,restoring=false,accountDeletionBusy=false;
 let notices=[],readItems=new Set(),unnotices=()=>{},unreads=()=>{},noticeSession=null,noticeFailure='',toolbarOpen=true;
 let closeConsole=null,authGeneration=0;
 let profile=normalizeProfile(null),unprofile=()=>{},presence=null,participants=[],presenceState='connecting',nativeForeground=true,editorSaving=false;
@@ -26,7 +26,7 @@ new MutationObserver(raiseToast).observe(modal,{attributes:true,attributeFilter:
 function toast(s){const el=$('#toast');el.textContent=s;el.classList.add('show');raiseToast();clearTimeout(toastTimer);toastTimer=setTimeout(()=>{el.classList.remove('show');if(typeof el.hidePopover==='function'&&el.matches(':popover-open'))el.hidePopover()},3300)}
 async function attempt(fn){try{return await fn()}catch(e){toast(friendlyError(e));console.error(e)}}
 function dialog(title,body,action,onSave,extraActions=''){modal.oncancel=null;modal.onclose=null;modal.setAttribute('aria-label',title);modal.innerHTML=`<form class="dialog-form"><div class="dialog-fields"><h2>${esc(title)}</h2>${body}</div><div class="modal-actions">${extraActions}${action==='닫기'?'':'<button type="button" id="cancel">취소</button>'}<button class="primary">${esc(action)}</button></div></form>`;if($('#cancel'))$('#cancel').onclick=()=>modal.close();modal.querySelector('form').onsubmit=async e=>{e.preventDefault();const b=e.submitter||modal.querySelector('button.primary');b.disabled=true;try{await onSave(new FormData(e.target));if(e.target.isConnected!==false)modal.close()}catch(err){if(e.target.isConnected!==false)toast(friendlyError(err))}finally{b.disabled=false}};modal.showModal()}
-function logo(){return '<div class="logo"><img class="brand-icon" src="circleIcon.png" alt="" width="32" height="32">circle<span style="color:#9aaa90">.</span><small class="app-version">v'+esc(releaseConfig.version||'1.3.2')+'</small></div>'}
+function logo(){return '<div class="logo"><img class="brand-icon" src="circleIcon.png" alt="" width="32" height="32">circle<span style="color:#9aaa90">.</span><small class="app-version">v'+esc(releaseConfig.version||'1.3.3')+'</small></div>'}
 function login(){
  calendarDevice?.stop();calendarDevice=null;
  window.CircleNative?.resetCalendar?.('').catch(console.error);
@@ -107,7 +107,7 @@ function showPlan(){
  if(user)openShop({dialog,modal,store,native,toast,current:()=>wallet,preview:look=>avatar({...profile,look})});
 }
 let unrelease=()=>{},releaseStore=null;
-function startRelease(){if(releaseStore===store)return;unrelease();releaseStore=store;if(store.watchRelease)unrelease=store.watchRelease(value=>{releaseConfig={version:value?.version||'1.3.2'};document.querySelectorAll('.app-version').forEach(el=>el.textContent='v'+releaseConfig.version)},error=>console.error('Version settings:',error))}
+function startRelease(){if(releaseStore===store)return;unrelease();releaseStore=store;if(store.watchRelease)unrelease=store.watchRelease(value=>{releaseConfig={version:value?.version||'1.3.3'};document.querySelectorAll('.app-version').forEach(el=>el.textContent='v'+releaseConfig.version)},error=>console.error('Version settings:',error))}
 
 function requestConsent(onAccepted,signedIn=false,signup=false){
  let complete=false,busy=false;modal.onclose=null;modal.oncancel=null;

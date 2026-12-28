@@ -1,18 +1,24 @@
 import {FREE_PROJECT_LIMIT,FREE_NODE_LIMIT} from './plans.js';
 import {normalizeProfile} from './profile.js';
+import {catalog,cleanWallet} from './shop.js';
+import {newId} from './compat.js';
 export function cloudPlans({fs,db,auth,native}){
- async function call(name,data){
+ function onlineUser(){
   const user=auth.currentUser;
-  if(!user||navigator.onLine===false)throw Error('온라인 로그인 후 이용해 주세요.');
-  const project=window.CIRCLE_FIREBASE_CONFIG.projectId;
-  const token=await user.getIdToken();
-  if(user!==auth.currentUser)throw Error('로그인 계정이 변경됐어요.');
-  const response=await fetch('https://asia-northeast3-'+project+'.cloudfunctions.net/'+name,{
-   method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({data})
+  if(!user||globalThis.navigator?.onLine===false)throw Error('온라인 로그인 후 이용해 주세요.');
+  return user;
+ }
+ function transact(user,change){
+  const ref=fs.doc(db,'wallets',user.uid);
+  return fs.runTransaction(db,async tx=>{
+   if(user!==auth.currentUser)throw Error('로그인 계정이 변경됐어요.');
+   const previous=(await tx.get(ref)).data()||{};
+   const wallet=cleanWallet(previous);
+   if(previous.lastReward)wallet.lastReward=previous.lastReward;
+   if(!change(wallet,tx))return wallet;
+   tx.set(ref,{...wallet,updatedAt:fs.serverTimestamp()});
+   return wallet;
   });
-  const body=await response.json().catch(()=>({}));
-  if(user!==auth.currentUser||!response.ok||!body.result)throw Error(body.error?.message||'크레딧 서버 연결을 확인해 주세요.');
-  return body.result;
  }
  return {
  watchWallet(uid,cb,error){
@@ -20,11 +26,36 @@ export function cloudPlans({fs,db,auth,native}){
    if(!snap.metadata.fromCache&&!snap.metadata.hasPendingWrites)cb(snap.data()||{});
   },error);
  },
- changeOutfit(action,input){return call('wardrobe',{action,input})},
+ changeOutfit(action,input){
+  return transact(onlineUser(),wallet=>{
+   if(action==='buy'){
+    const item=catalog.find(p=>p.id===input);
+    if(!item)throw Error('상품을 확인해 주세요.');
+    if(wallet.owned.includes(input))return false;
+    if(wallet.balance<item.price)throw Error('크레딧이 부족해요.');
+    wallet.balance-=item.price;
+    wallet.owned.push(input);
+   }else if(action==='equip'){
+    const look=cleanWallet({...wallet,equipped:input}).equipped;
+    if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(look).length!==Object.keys(input).length)
+     throw Error('보유한 상품만 장착할 수 있어요.');
+    wallet.equipped=look;
+   }else throw Error('알 수 없는 요청입니다.');
+   return true;
+  });
+ },
  async showReward(){
-  const userId=auth.currentUser.uid;
-  const {adUnit,sessionId}=await call('prepareReward',{});
-  return window.CircleNative.ads.showRewarded({adUnitId:adUnit,sessionId,userId});
+  const user=onlineUser(),id=newId();
+  if(!native())throw Error('Android 앱에서 이용해 주세요.');
+  const result=await window.CircleNative.ads.showRewarded({adUnitId:'ca-app-pub-6865660146654329/1010349749'});
+  if(result?.earned!==true)return {earned:false};
+  await transact(user,(wallet,tx)=>{
+   wallet.balance+=50;
+   wallet.lastReward=id;
+   tx.set(fs.doc(db,'adRewards',id),{uid:user.uid,amount:50,createdAt:fs.serverTimestamp()});
+   return true;
+  });
+  return {earned:true};
  },
  async requestAccountDeletion(nickname){const user=auth.currentUser;if(!user)throw Error('로그인해 주세요.');const ref=fs.doc(db,'accountDeletionRequests',user.uid);await fs.runTransaction(db,async tx=>{const profile=await tx.get(fs.doc(db,'users',user.uid));if(nickname!==normalizeProfile(profile.exists()?profile.data():null,user).nickname)throw Error('닉네임을 정확히 입력해 주세요.');const existing=await tx.get(ref);if(existing.exists())return;tx.set(ref,{uid:user.uid,email:user.email||'',nickname,status:'pending',requestedAt:fs.serverTimestamp()})});return {requested:true}},
  async importOfflineProject(data){

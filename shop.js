@@ -74,7 +74,7 @@ export function openShop({dialog,modal,store,native,toast,current,preview}){
    if(p){await store.changeOutfit('buy',p.id);toast(p.name+' 구매 완료 · 내 프로필 설정에서 장착해 주세요.')}
    else if(b.id==='watch-ad'){
     const result=await store.showReward();
-    toast(result.earned?'시청 확인 후 50크레딧이 자동으로 지급돼요.':'광고를 완료하지 않았어요.');
+    if(!result.earned)toast('광고를 완료하지 않았어요.');
    }else if(b.id==='ad-privacy')await window.CircleNative.ads.privacyOptions();
   }catch(error){$('[role=status]').textContent=error.message||'잠시 후 다시 시도해 주세요.'}
   finally{busy=false;render()}
