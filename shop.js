@@ -21,9 +21,44 @@ export function cleanWallet(data={}){
  return {owned:owned.map(p=>p.id),equipped,balance:Number.isSafeInteger(data.balance)&&data.balance>=0?data.balance:0};
 }
 export function outfitForm(wallet){
- return '<fieldset class="outfit"><legend>프로필과 테마 꾸미기</legend>'+Object.entries(sections).map(([kind,name])=>
-  '<label>'+name+'<select name="'+kind+'"><option value="">기본</option>'+catalog.filter(p=>p.kind===kind&&wallet.owned.includes(p.id)).map(p=>
-   '<option value="'+p.id+'" '+(wallet.equipped[kind]===p.id?'selected':'')+'>'+p.name+'</option>').join('')+'</select></label>').join('')+'</fieldset>';
+ return '<fieldset class="outfit"><legend>프로필과 테마 꾸미기</legend>'+Object.entries(sections).map(([kind,name])=>{
+  const items=[{id:'',name:'기본'},...catalog.filter(p=>p.kind===kind&&wallet.owned.includes(p.id))];
+  const selected=items.find(p=>p.id===wallet.equipped[kind])||items[0];
+  return `<details data-kind="${kind}"><summary>${name}<small>${selected.name}</small></summary>
+   <div class="wardrobe-grid ${items.length===4?'four':''}" role="radiogroup" aria-label="${name}">${items.map(p=>`
+    <label><input type="radio" name="${kind}" value="${p.id}" ${p===selected?'checked':''}>
+     <span class="wear-option"><span class="wear-preview" aria-hidden="true"></span><span>${p.name}</span></span></label>`).join('')}</div>
+   ${items.length===1?'<p>크레딧 샵에서 구매한 상품이 여기에 표시돼요.</p>':''}</details>`;
+ }).join('')+'</fieldset>';
+}
+function themeSample(id){
+ return `<span class="theme-sample" data-theme="${id||'default'}" aria-hidden="true"><i></i></span>`;
+}
+export function bindOutfit(form,preview){
+ const drawers=[...form.querySelectorAll('.outfit details')];
+ function refresh(event){
+  const look=readOutfit(new FormData(form));
+  form.querySelector('#profile-preview').innerHTML=preview(look);
+  for(const drawer of drawers){
+   if(!drawer.open)continue;
+   const kind=drawer.dataset.kind;
+   for(const input of drawer.querySelectorAll('input')){
+    const option=input.nextElementSibling;
+    if(input.checked)drawer.querySelector('summary small').textContent=option.lastElementChild.textContent;
+    if(event?.target.name===kind)continue;
+    option.firstElementChild.innerHTML=kind==='theme'?themeSample(input.value):preview({...look,[kind]:input.value});
+   }
+  }
+ }
+ for(const drawer of drawers)drawer.ontoggle=()=>{
+  if(!drawer.open)return;
+  for(const other of drawers)if(other!==drawer)other.open=false;
+  refresh();
+  requestAnimationFrame(()=>{
+   if(drawer.open&&drawer.isConnected)drawer.lastElementChild.scrollIntoView({block:'nearest'});
+  });
+ };
+ form.oninput=refresh;
 }
 export function readOutfit(form){
  const look={};
@@ -31,14 +66,14 @@ export function readOutfit(form){
  return look;
 }
 function sample({kind,id},wallet,preview){
- if(kind==='theme')return '<span class="palette" data-theme="'+id+'"><i></i><i></i><i></i></span>';
+ if(kind==='theme')return themeSample(id);
  return preview({...wallet.equipped,[kind]:id});
 }
 export function openShop({dialog,modal,store,native,toast,current,preview}){
  const android=native();
  dialog('크레딧 샵',`<div class="shop"><div class="purse"><span>보유 크레딧</span><strong></strong></div>
   ${android?'<button type="button" class="primary" id="watch-ad">광고 끝까지 보고 50크레딧 받기</button><button type="button" class="quiet" id="ad-privacy">광고 개인정보 설정</button>':'<p>Android 앱에서 광고를 끝까지 보면 50크레딧을 받아요.</p>'}
-  <p>베이직 · 각 100크레딧<br>내 프로필에 어울리는지 미리 보고, 구매 후 프로필 설정에서 장착해요.</p>
+  <p>베이직 · 각 100크레딧<br>내 프로필에 어울리는지 미리 보고, 구매 후 개인 설정에서 장착해요.</p>
   <div class="shop-tabs">${Object.entries(sections).map(([k,name])=>'<button type="button" data-tab="'+k+'">'+name+'</button>').join('')}</div>
   <div class="wares"></div><p role="status"></p></div>`,'닫기',async()=>{});
  const root=modal.querySelector('.shop'),$=s=>root.querySelector(s);
@@ -71,7 +106,7 @@ export function openShop({dialog,modal,store,native,toast,current,preview}){
   if(p&&!confirm(p.name+' 상품을 100크레딧으로 구매할까요?'))return;
   busy=true;render();$('[role=status]').textContent='';
   try{
-   if(p){await store.changeOutfit('buy',p.id);toast(p.name+' 구매 완료 · 내 프로필 설정에서 장착해 주세요.')}
+   if(p){await store.changeOutfit('buy',p.id);toast(p.name+' 구매 완료 · 개인 설정에서 장착해 주세요.')}
    else if(b.id==='watch-ad'){
     const result=await store.showReward();
     if(!result.earned)toast('광고를 완료하지 않았어요.');

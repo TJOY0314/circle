@@ -1,6 +1,6 @@
 import {FREE_PROJECT_LIMIT,FREE_NODE_LIMIT} from './plans.js';
 import {normalizeProfile} from './profile.js';
-import {catalog,cleanWallet} from './shop.js';
+import {catalog,cleanWallet} from './shop.js?v=135';
 import {newId} from './compat.js';
 export function cloudPlans({fs,db,auth,native}){
  function onlineUser(){

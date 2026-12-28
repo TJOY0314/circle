@@ -531,7 +531,7 @@ html.native-app{color-scheme:only light}
 
 /* Credit shop and profile cosmetics */
 .coin-dot{display:inline-block;width:12px;height:12px;margin-right:6px;border-radius:50%;background:#ffce32;box-shadow:inset 0 0 0 1px #dfaa18;vertical-align:-1px}
-.shop .purse,.shop-tabs,.wares article,.outfit label{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.shop .purse,.shop-tabs,.wares article{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .shop .purse{border-radius:14px;padding:16px;background:#243f35;color:white;margin-bottom:12px}
 .purse strong{color:#ffdc69;font-size:22px}
 .shop p{font-size:13px;line-height:1.6}
@@ -546,30 +546,13 @@ html.native-app{color-scheme:only light}
 .wares button{padding:10px 8px}
 .sample{display:grid;place-items:center;width:64px;height:64px;background:#f2f5ee;border-radius:16px}
 .sample .avatar{background:#355845;color:#fff;width:36px;height:36px}
-.outfit{border:0;padding:0;margin:14px 0 0}
-.outfit legend{font-weight:bold}
-.outfit label{margin:6px 0;font-size:13px}
-.outfit select{width:62%;padding:8px;border:1px solid var(--line);border-radius:10px;background:white;color:inherit}
 .avatar.mint{--rim:#39c5ae}
 .avatar.coral{--rim:#fa856f}
 .avatar.violet{--rim:#8470db}
 .avatar.mint,.avatar.coral,.avatar.violet{box-shadow:0 0 0 2px white,0 0 0 5px var(--rim)}
-.avatar.pulse,.avatar.effect-orbit,.avatar.spark{position:relative;overflow:visible}
-.avatar.pulse:after,.avatar.effect-orbit:after,.avatar.spark:after{content:'';position:absolute;inset:-7px;border-radius:50%;pointer-events:none}
-.avatar.pulse:after{border:2px solid #32b6aa;animation:ripple 2.2s ease-out infinite}
-.avatar.effect-orbit:after{background:radial-gradient(circle at 50% 7%,#785bce 0 3px,transparent 4px);border:1px solid #987feb77;animation:orbit 4s linear infinite}
-.avatar.spark:after{content:'✦';color:#eea225;font-size:16px;text-align:right;text-shadow:-1.8em 1.6em #ffd156;animation:glint 1.6s ease-in-out infinite alternate}
-@keyframes orbit{to{transform:rotate(360deg)}}
-@keyframes ripple{to{transform:scale(1.24);opacity:0}}
-@keyframes glint{to{opacity:.35;transform:scale(.88)}}
-@media(prefers-reduced-motion:reduce){.avatar:after{animation:none!important}}
 [data-theme=lagoon]{--paper:#ecf8f9;--side:#d3edef;--green:#156779;--ink:#144759}
 [data-theme=peach]{--paper:#fff6ee;--side:#ffe3d3;--green:#a74834;--ink:#662f28}
 [data-theme=lilac]{--paper:#f7f4ff;--side:#e7e1fa;--green:#60509c;--ink:#443467}
-.palette{display:flex;width:50px;height:36px;overflow:hidden;border-radius:10px;box-shadow:0 0 0 1px #23382918}
-.palette i{flex:1;background:var(--paper)}
-.palette i+i{background:var(--side)}
-.palette i:last-child{background:var(--green)}
 html[data-theme]:not([data-theme=""]) :is(.sidebar,.topbar,.shop-tabs,.sample,.flow-board){background-color:var(--side);color:var(--ink)}
 html[data-theme]:not([data-theme=""]) :is(.workspace,.projects,.canvas,.calendar-view,.flow,dialog,.content-view){background-color:var(--paper);color:var(--ink)}
 html[data-theme]:not([data-theme=""]) :is(button.primary,.purse,.project-add,.concept-add){background:var(--green);color:white}
@@ -582,3 +565,64 @@ html[data-theme]:not([data-theme=""]) :is(.logo,.navitem,.breadcrumb,.projects h
 .flow-board button:focus-visible{outline:3px solid var(--green)}
 #modal .shop-tabs button:not([aria-pressed=true]){background:transparent;box-shadow:none}
 @media(max-width:480px){.flow section button{font-size:12px}.sample{width:56px;height:56px}.flow footer span{width:100%}}
+
+/* Each preview inherits the same palette as its project folder. */
+[data-theme=lagoon]{--folder:#c4e7ed;--folder-edge:#79b8c3}
+[data-theme=peach]{--folder:#ffddc9;--folder-edge:#e3a284}
+[data-theme=lilac]{--folder:#e4dcfa;--folder-edge:#b09cde}
+.theme-sample[data-theme=default]{--paper:#f6faf3;--folder:#dfe9d6;--folder-edge:#a9bc9c;--green:#32664e}
+html[data-theme]:not([data-theme=""]) .folder{background-color:var(--folder);border-color:var(--folder-edge)}
+html[data-theme]:not([data-theme=""]) .folder:before{background-color:var(--folder);border-color:var(--folder-edge)}
+html[data-theme]:not([data-theme=""]) .folder :is(.open,.muted,.more){color:var(--ink)}
+html[data-theme]:not([data-theme=""]) .folder-image{color:var(--green)}
+html[data-theme]:not([data-theme=""]) .folder-image svg{fill:var(--paper)}
+html[data-theme]:not([data-theme=""]) .project-mode.online{background:var(--green)}
+.theme-sample{display:grid;place-items:center;width:56px;height:48px;border-radius:10px;background:var(--paper)}
+.theme-sample i{position:relative;width:40px;height:28px;border:1px solid var(--folder-edge);background:var(--folder);border-radius:0 6px 6px 6px;margin-top:5px}
+.theme-sample i:before{content:'';position:absolute;left:-1px;top:-6px;width:18px;height:6px;border:1px solid var(--folder-edge);border-bottom:0;background:inherit;border-radius:5px 6px 0 0}
+.theme-sample i:after{content:'';position:absolute;left:5px;top:5px;border-radius:50%;width:14px;height:14px;background:radial-gradient(var(--green) 42%,var(--paper) 45%);border:2px solid var(--green)}
+
+/* Personal settings drawers */
+.outfit{border:0;padding:0;margin:16px 0 0;min-width:0}
+.outfit legend{font-weight:700;font-size:14px;margin-bottom:8px}
+.outfit details{border-top:1px solid var(--line)}
+.outfit summary{display:flex;align-items:center;gap:10px;padding:14px 3px;list-style:none;cursor:pointer;font-weight:600;font-size:14px}
+.outfit summary::-webkit-details-marker{display:none}
+.outfit summary small{margin-left:auto;font-weight:500;color:var(--green)}
+.outfit summary:after{content:'';width:7px;height:7px;transform:rotate(45deg);border:solid currentColor;border-width:0 1.5px 1.5px 0;margin:-4px 4px 0}
+.outfit details[open] summary:after{transform:rotate(225deg);margin-top:4px}
+.wardrobe-grid{display:grid;gap:7px;grid-template-columns:repeat(auto-fit,minmax(min(82px,100%),1fr));padding:3px 1px 14px}
+@media(max-width:480px){.wardrobe-grid.four{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#modal .wardrobe-grid label{display:block;position:relative;cursor:pointer;margin:0;padding:0;min-width:0}
+#modal .wardrobe-grid input{position:absolute;opacity:0;width:1px;height:1px;margin:0;padding:0;top:50%;left:50%}
+.wear-option{display:grid;position:relative;justify-items:center;border:1px solid var(--line);border-radius:14px;background:white;font-size:12px;color:var(--ink);padding:6px 1px 10px;text-align:center}
+.wear-preview{height:72px;display:grid;place-items:center}
+.wear-preview .avatar{width:38px;height:38px}
+.wardrobe-grid input:checked+.wear-option{background:var(--paper);border-color:var(--green);box-shadow:inset 0 0 0 1px var(--green)}
+.wardrobe-grid input:checked+.wear-option:after{content:'✓';position:absolute;right:4px;top:4px;border-radius:50%;color:white;background:var(--green);width:16px;line-height:16px;font-size:11px}
+.wardrobe-grid input:focus-visible+.wear-option{outline:2px solid var(--ink);outline-offset:2px}
+.outfit details p{font-size:12px;margin:0 0 14px}
+.profile-preview{padding:6px}
+
+/* The avatar stays still. Three independent tracks carry the animated details. */
+.avatar{position:relative}
+.profile-button,.participant{gap:15px}
+.profile-button{padding-left:15px}
+.participant{padding-left:12px}
+.avatar .fx{position:absolute;inset:-10px;pointer-events:none;border-radius:50%;--phase:0deg;--delay:0s;--speed:3.1s;animation:fx-turn var(--speed) linear infinite;transform:rotate(var(--phase))}
+.avatar .fx:nth-of-type(2){--phase:125deg;--delay:-.6s}
+.avatar .fx:nth-of-type(3){--phase:244deg;--delay:-1.2s}
+.fx:before,.fx:after{content:'';position:absolute;border-radius:50%}
+.profile-preview .fx{inset:-14px}
+.avatar.pulse .fx{animation-duration:4.4s}
+.pulse .fx:before{width:10px;height:10px;top:-4px;left:50%;margin-left:-5px;background:radial-gradient(circle at 32% 28%,white 12%,#8ef7f4 20%,#1294ba 75%);box-shadow:0 0 0 1px #ffffffbf;animation:fx-bubble 1.8s var(--delay) ease-out infinite}
+.pulse .fx:after{width:5px;height:5px;top:3%;left:25%;background:#27c6c6;box-shadow:-5px 5px 0 -1px #1198c4}
+.effect-orbit .fx:after{inset:0;background:conic-gradient(from 295deg,transparent,#9772ff 62deg,transparent 66deg);-webkit-mask:radial-gradient(closest-side,transparent calc(100% - 4px),black calc(100% - 3px));mask:radial-gradient(closest-side,transparent calc(100% - 4px),black calc(100% - 3px))}
+.effect-orbit .fx:before{z-index:1;width:15px;height:15px;left:50%;margin-left:-7.5px;top:-6px;background:radial-gradient(#fff 8%,#965af7 30%,#532fc6 62%);clip-path:polygon(50% 0,64% 35%,100% 50%,64% 65%,50% 100%,36% 65%,0 50%,36% 35%)}
+.avatar.spark .fx{animation-duration:6s;animation-direction:reverse}
+.spark .fx:before{width:7px;height:7px;top:-3px;left:45%;background:#fffbc1;border:1px solid #e99913;box-shadow:0 0 6px 2px #ffbe27;animation:fx-fly 1.8s ease-in-out var(--delay) infinite}
+.spark .fx:after{width:4px;height:4px;right:8%;top:18%;background:#f39f15;animation:fx-fly 2.3s ease-in-out var(--delay) infinite reverse}
+@keyframes fx-turn{to{transform:rotate(calc(var(--phase) + 360deg))}}
+@keyframes fx-bubble{0%{transform:translateY(6px) scale(.4);opacity:.5}45%{transform:translateY(0) scale(1);opacity:1}100%{transform:translateY(-5px) scale(.6);opacity:0}}
+@keyframes fx-fly{0%,100%{opacity:.3;transform:translate(2px,2px) scale(.6)}50%{opacity:1;transform:translate(-3px,-3px) scale(1.1)}}
+@media(prefers-reduced-motion:reduce){.avatar .fx,.avatar .fx:before,.avatar .fx:after{animation:none}}
