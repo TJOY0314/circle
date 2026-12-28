@@ -22,6 +22,5 @@ export function adminStore({fs,db,a}){
  deleteMessage(kind,id){if(!['notices','feedback','accountInquiries'].includes(kind))throw Error('잘못된 메뉴입니다.');return fs.deleteDoc(fs.doc(db,kind,id))},
  watchFeedback(cb,error){return fs.onSnapshot(fs.query(fs.collection(db,'feedback'),fs.orderBy('createdAt','desc')),snapshot=>cb(snapshot.docs.map(doc=>({id:doc.id,...doc.data()}))),error)},
  async getAccountDeletionRequests(){const result=await fs.getDocs(fs.collection(db,'accountDeletionRequests'));return result.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.requestedAt?.seconds||0)-(a.requestedAt?.seconds||0))},
- async getCreditAlerts(){const result=await fs.getDocs(fs.query(fs.collection(db,'clientRewards'),fs.where('amount','>',500)));return result.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0))},
  };
 }

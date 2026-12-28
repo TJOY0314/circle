@@ -65,8 +65,8 @@ export function openDashboard({app,store,user,modal,toast,sendIssue,deleteAccoun
   filter.setAttribute('aria-pressed',String(onlyUnread));
   if(settings){
    $('#ops-summary').textContent='서비스 설정과 계정 기록을 확인해요.';
-   const actions=[['version','표시 버전',release?'v'+release:'버전 설정'],['deletions','계정 삭제 요청','접수 목록'],['credits','크레딧 초과 수령','500 초과']];
-   if(sendIssue)actions.push(['report','이슈 전송',''],['plan','크레딧 및 슬롯',''],['deleteSelf','내 계정 삭제 요청','']);
+   const actions=[['version','표시 버전',release?'v'+release:'버전 설정'],['deletions','계정 삭제 요청','접수 목록']];
+   if(sendIssue)actions.push(['report','이슈 전송',''],['plan','이용 한도',''],['deleteSelf','내 계정 삭제 요청','']);
    list.innerHTML=actions.map(([action,label,hint])=>`<button data-action="${action}" class="ops-setting">${label}<small>${esc(hint)}</small>${icon('arrow')}</button>`).join('');
    return;
   }
@@ -114,20 +114,18 @@ export function openDashboard({app,store,user,modal,toast,sendIssue,deleteAccoun
   if(unread(k,r))run(async()=>{await store.markRead(k,r.id);read.add(k+'_'+r.id);recount(k);render(k)});
  }
  async function records(type){
-  const deletions=type==='deletions';
-  const name=deletions?'계정 삭제 요청':'크레딧 초과 수령';
-  const hint=deletions?'접수된 요청이에요. 이 화면에서는 계정을 삭제하지 않아요.':'한 번에 500크레딧을 초과해 받은 기록이에요.';
-  form(name,`<p>${hint}</p><div id="ops-records">불러오는 중…</div>`);
+  const hint='접수된 요청이에요. 이 화면에서는 계정을 삭제하지 않아요.';
+  form('계정 삭제 요청',`<p>${hint}</p><div id="ops-records">불러오는 중…</div>`);
   const target=$('#ops-records');
   try{
-   const items=await (deletions?store.getAccountDeletionRequests():store.getCreditAlerts());
+   const items=await store.getAccountDeletionRequests();
    if(active&&target.isConnected)target.innerHTML=items.map(r=>`<article><strong>${esc(r.email||r.uid)}</strong>
-    <p>UID · ${esc(r.uid)}</p><p>${esc(deletions?r.nickname:r.amount+' 크레딧')} · ${esc(date(r))}</p></article>`).join('')||'현재 기록이 없어요.';
+    <p>UID · ${esc(r.uid)}</p><p>${esc(r.nickname)} · ${esc(date(r))}</p></article>`).join('')||'현재 기록이 없어요.';
   }catch(err){if(active)target.textContent=friendlyError(err)}
  }
  const actions={
   logout:()=>store.logout(),filter:()=>{onlyUnread=!onlyUnread;render()},
-  deletions:()=>records('deletions'),credits:()=>records('credits'),report:sendIssue,plan:showPlan,deleteSelf:deleteAccount,
+  deletions:()=>records('deletions'),report:sendIssue,plan:showPlan,deleteSelf:deleteAccount,
   compose:()=>form('전체 공지 작성','<label>제목<input name="title" maxlength="100" required></label><label>내용<textarea name="body" rows="8" maxlength="10000" required></textarea></label><p>게시하면 모든 사용자에게 표시돼요.</p>','공지 게시',async data=>{
    await store.publishNotice(data.get('title'),data.get('body'));toast('공지를 게시했어요.');
   }),
