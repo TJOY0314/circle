@@ -13,7 +13,7 @@ export function activeParticipants(sessions, now = Date.now()) {
     const time = typeof session.lastSeen?.toMillis === 'function' ? session.lastSeen.toMillis() : session.lastSeen;
     if (!session.uid || !Number.isFinite(time) || now - time >= 90000 || time - now > 30000) continue;
     if ((users.get(session.uid)?.time || 0) > time) continue;
-    users.set(session.uid, { uid: session.uid, ...normalizeProfile(session), time });
+    users.set(session.uid, { uid: session.uid, ...normalizeProfile(session), ...(session.look?{look:session.look}:{}), time });
   }
   return [...users.values()].sort((a, b) => a.nickname.localeCompare(b.nickname, 'ko'));
 }

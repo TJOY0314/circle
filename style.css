@@ -515,7 +515,7 @@ html.native-app{color-scheme:only light}
 .scope div button{display:block;text-align:left;width:100%;padding:8px 12px;color:#264d39}
 .scope button:hover,.scope button[aria-pressed=true]{background:#e5f1e4}
 .scope button[aria-pressed=true]:after{content:'✓';float:right}
-dialog.flow[open]{display:flex;flex-direction:column;gap:10px;width:min(96vw,1120px);max-width:96vw;height:90dvh;max-height:94dvh;padding:16px;overflow:auto}
+.content-view>.flow{display:flex;flex-direction:column;gap:10px;width:100%;height:100%;padding:clamp(10px,2vw,24px);overflow:auto}
 .flow header,.flow footer,.flow section{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:13px}
 .flow strong{font-size:20px}
 .flow button{white-space:nowrap;padding:9px}
@@ -528,3 +528,57 @@ dialog.flow[open]{display:flex;flex-direction:column;gap:10px;width:min(96vw,112
 .flow-board button[aria-pressed=true]{outline:3px solid #40775e}
 .flow-board button>*{overflow:hidden;text-overflow:ellipsis}
 .flow-board small{color:var(--muted)}
+
+/* Credit shop and profile cosmetics */
+.coin-dot{display:inline-block;width:12px;height:12px;margin-right:6px;border-radius:50%;background:#ffce32;box-shadow:inset 0 0 0 1px #dfaa18;vertical-align:-1px}
+.shop .purse,.shop-tabs,.wares article,.outfit label{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.shop .purse{border-radius:14px;padding:16px;background:#243f35;color:white;margin-bottom:12px}
+.purse strong{color:#ffdc69;font-size:22px}
+.shop p{font-size:13px;line-height:1.6}
+.shop-tabs{gap:3px;background:#eff3eb;border-radius:12px;padding:4px}
+.shop-tabs button{flex:1;padding:9px 1px;font-size:12px;white-space:nowrap;background:transparent;border:0}
+#modal .shop-tabs button[aria-pressed=true]{background:white;box-shadow:0 2px 6px #24453620;color:#255741;font-weight:700}
+.wares article{padding:14px 0;border-bottom:1px solid #e4e9e2}
+.wares article div:nth-child(2){flex:1;min-width:0}
+.wares small,.wares b{display:block}
+.wares small{color:#607568;letter-spacing:1px;font-size:10px;margin-bottom:4px}
+.wares b,.wares button{font-size:13px}
+.wares button{padding:10px 8px}
+.sample{display:grid;place-items:center;width:64px;height:64px;background:#f2f5ee;border-radius:16px}
+.sample .avatar{background:#355845;color:#fff;width:36px;height:36px}
+.outfit{border:0;padding:0;margin:14px 0 0}
+.outfit legend{font-weight:bold}
+.outfit label{margin:6px 0;font-size:13px}
+.outfit select{width:62%;padding:8px;border:1px solid var(--line);border-radius:10px;background:white;color:inherit}
+.avatar.mint{--rim:#39c5ae}
+.avatar.coral{--rim:#fa856f}
+.avatar.violet{--rim:#8470db}
+.avatar.mint,.avatar.coral,.avatar.violet{box-shadow:0 0 0 2px white,0 0 0 5px var(--rim)}
+.avatar.pulse,.avatar.effect-orbit,.avatar.spark{position:relative;overflow:visible}
+.avatar.pulse:after,.avatar.effect-orbit:after,.avatar.spark:after{content:'';position:absolute;inset:-7px;border-radius:50%;pointer-events:none}
+.avatar.pulse:after{border:2px solid #32b6aa;animation:ripple 2.2s ease-out infinite}
+.avatar.effect-orbit:after{background:radial-gradient(circle at 50% 7%,#785bce 0 3px,transparent 4px);border:1px solid #987feb77;animation:orbit 4s linear infinite}
+.avatar.spark:after{content:'✦';color:#eea225;font-size:16px;text-align:right;text-shadow:-1.8em 1.6em #ffd156;animation:glint 1.6s ease-in-out infinite alternate}
+@keyframes orbit{to{transform:rotate(360deg)}}
+@keyframes ripple{to{transform:scale(1.24);opacity:0}}
+@keyframes glint{to{opacity:.35;transform:scale(.88)}}
+@media(prefers-reduced-motion:reduce){.avatar:after{animation:none!important}}
+[data-theme=lagoon]{--paper:#ecf8f9;--side:#d3edef;--green:#156779;--ink:#144759}
+[data-theme=peach]{--paper:#fff6ee;--side:#ffe3d3;--green:#a74834;--ink:#662f28}
+[data-theme=lilac]{--paper:#f7f4ff;--side:#e7e1fa;--green:#60509c;--ink:#443467}
+.palette{display:flex;width:50px;height:36px;overflow:hidden;border-radius:10px;box-shadow:0 0 0 1px #23382918}
+.palette i{flex:1;background:var(--paper)}
+.palette i+i{background:var(--side)}
+.palette i:last-child{background:var(--green)}
+html[data-theme]:not([data-theme=""]) :is(.sidebar,.topbar,.shop-tabs,.sample,.flow-board){background-color:var(--side);color:var(--ink)}
+html[data-theme]:not([data-theme=""]) :is(.workspace,.projects,.canvas,.calendar-view,.flow,dialog,.content-view){background-color:var(--paper);color:var(--ink)}
+html[data-theme]:not([data-theme=""]) :is(button.primary,.purse,.project-add,.concept-add){background:var(--green);color:white}
+html[data-theme]:not([data-theme=""]) :is(.logo,.navitem,.breadcrumb,.projects h1,#plan-button.usage){color:var(--ink)}
+.project-types{flex-wrap:wrap}
+.project-types label{min-width:110px}
+.flow footer{flex-wrap:wrap}
+.flow-board button{color:#24392d}
+.flow-board svg{position:absolute;inset:0;pointer-events:none}
+.flow-board button:focus-visible{outline:3px solid var(--green)}
+#modal .shop-tabs button:not([aria-pressed=true]){background:transparent;box-shadow:none}
+@media(max-width:480px){.flow section button{font-size:12px}.flow section select{font-size:13px}.sample{width:56px;height:56px}.flow footer span{width:100%}}

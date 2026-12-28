@@ -66,7 +66,7 @@ export function openDashboard({app,store,user,modal,toast,sendIssue,deleteAccoun
   if(settings){
    $('#ops-summary').textContent='서비스 설정과 계정 기록을 확인해요.';
    const actions=[['version','표시 버전',release?'v'+release:'버전 설정'],['deletions','계정 삭제 요청','접수 목록']];
-   if(sendIssue)actions.push(['report','이슈 전송',''],['plan','이용 한도',''],['deleteSelf','내 계정 삭제 요청','']);
+   if(sendIssue)actions.push(['report','이슈 전송',''],['plan','크레딧 샵',''],['deleteSelf','내 계정 삭제 요청','']);
    list.innerHTML=actions.map(([action,label,hint])=>`<button data-action="${action}" class="ops-setting">${label}<small>${esc(hint)}</small>${icon('arrow')}</button>`).join('');
    return;
   }

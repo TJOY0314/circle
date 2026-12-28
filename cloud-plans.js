@@ -1,22 +1,46 @@
 import {FREE_PROJECT_LIMIT,FREE_NODE_LIMIT} from './plans.js';
 import {normalizeProfile} from './profile.js';
 export function cloudPlans({fs,db,auth,native}){
+ async function call(name,data){
+  const user=auth.currentUser;
+  if(!user||navigator.onLine===false)throw Error('온라인 로그인 후 이용해 주세요.');
+  const project=window.CIRCLE_FIREBASE_CONFIG.projectId;
+  const token=await user.getIdToken();
+  if(user!==auth.currentUser)throw Error('로그인 계정이 변경됐어요.');
+  const response=await fetch('https://asia-northeast3-'+project+'.cloudfunctions.net/'+name,{
+   method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({data})
+  });
+  const body=await response.json().catch(()=>({}));
+  if(user!==auth.currentUser||!response.ok||!body.result)throw Error(body.error?.message||'크레딧 서버 연결을 확인해 주세요.');
+  return body.result;
+ }
  return {
+ watchWallet(uid,cb,error){
+  return fs.onSnapshot(fs.doc(db,'wallets',uid),{includeMetadataChanges:true},snap=>{
+   if(!snap.metadata.fromCache&&!snap.metadata.hasPendingWrites)cb(snap.data()||{});
+  },error);
+ },
+ changeOutfit(action,input){return call('wardrobe',{action,input})},
+ async showReward(){
+  const userId=auth.currentUser.uid;
+  const {adUnit,sessionId}=await call('prepareReward',{});
+  return window.CircleNative.ads.showRewarded({adUnitId:adUnit,sessionId,userId});
+ },
  async requestAccountDeletion(nickname){const user=auth.currentUser;if(!user)throw Error('로그인해 주세요.');const ref=fs.doc(db,'accountDeletionRequests',user.uid);await fs.runTransaction(db,async tx=>{const profile=await tx.get(fs.doc(db,'users',user.uid));if(nickname!==normalizeProfile(profile.exists()?profile.data():null,user).nickname)throw Error('닉네임을 정확히 입력해 주세요.');const existing=await tx.get(ref);if(existing.exists())return;tx.set(ref,{uid:user.uid,email:user.email||'',nickname,status:'pending',requestedAt:fs.serverTimestamp()})});return {requested:true}},
  async importOfflineProject(data){
   const uid=auth.currentUser.uid;if(!/^local-[a-zA-Z0-9-]+$/.test(data.localId)||!Array.isArray(data.nodes))throw Error('오프라인 프로젝트 정보를 확인해 주세요.');
-  const projectType=data.projectType==='calendar'?'calendar':'concept';
-  const rows=projectType==='calendar'
+  const projectType=['calendar','workflow'].includes(data.projectType)?data.projectType:'concept';
+  const rows=projectType==='workflow'?data.nodes.map(({id,name,memo,kind,x,y,source,date,from,to})=>({id,name,memo,kind,x,y,source,date,from,to})):projectType==='calendar'
    ? data.nodes.map(({id,name,memo,kind,start,end,done})=>({id,name,memo,kind,start,end,done}))
    : data.nodes.map(({id,name,memo,tags,color,size,x,y})=>({id,name,memo,tags,color,size,x,y}));
   if(new Set(rows.map(n=>n.id)).size!==rows.length||rows.some(n=>typeof n.id!=='string'||! /^[a-zA-Z0-9_-]+$/.test(n.id)))throw Error('개념어 ID를 확인해 주세요.');
   const name=String(data.name||'').trim();if(!name||name.length>60)throw Error('프로젝트 이름을 확인해 주세요.');
-  const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(projectType==='calendar'?{name,rows,projectType}:{name,rows})))),n=>n.toString(16).padStart(2,'0')).join('');
+  const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(projectType!=='concept'?{name,rows,projectType}:{name,rows})))),n=>n.toString(16).padStart(2,'0')).join('');
   const ref=fs.doc(db,'projects','offline-'+uid+'-'+data.localId);
   const [existing,owned]=await Promise.all([fs.getDoc(ref),fs.getDocs(fs.query(fs.collection(db,'projects'),fs.where('owner','==',uid)))]);
   if(existing.exists()&&!existing.data().importing){if(existing.data().importHash!==digest)throw Error('이미 전환된 프로젝트입니다. 온라인 프로젝트를 확인해 주세요.');return {id:ref.id}}
   if(!existing.exists()&&owned.size>=FREE_PROJECT_LIMIT)throw Error('프로젝트 한도를 초과했습니다.');
-  if(projectType!=='calendar'&&rows.length>FREE_NODE_LIMIT)throw Error('개념어 한도를 초과했습니다.');
+  if(projectType==='concept'&&rows.length>FREE_NODE_LIMIT)throw Error('개념어 한도를 초과했습니다.');
   await fs.runTransaction(db,async tx=>{const p=await tx.get(ref);if(p.exists()){if(p.data().owner!==uid||p.data().deleting||!p.data().importing)throw Error('프로젝트 상태가 변경되었습니다. 다시 시도해 주세요.');tx.update(ref,{name,importHash:digest,importCount:rows.length})}else tx.set(ref,{name,projectType,owner:uid,members:[uid],inviteCode:'',createdAt:fs.serverTimestamp(),importing:true,importHash:digest,importCount:rows.length})});
   const saved=await fs.getDocs(fs.collection(db,'projects',ref.id,'nodes')),ids=new Set(rows.map(n=>n.id));
   const changes=[...saved.docs.filter(n=>!ids.has(n.id)).map(n=>({remove:n.ref})),...rows.map(({id,...fields})=>({ref:fs.doc(db,'projects',ref.id,'nodes',id),fields}))];
@@ -24,6 +48,16 @@ export function cloudPlans({fs,db,auth,native}){
   await fs.runTransaction(db,async tx=>{const p=await tx.get(ref);if(p.data()?.importHash!==digest||p.data()?.deleting)throw Error('다시 전환해 주세요.');tx.update(ref,{importing:false})});return {id:ref.id};
  },
  async createProject(name,uid,projectType='concept'){if(uid!==auth.currentUser?.uid)throw Error('로그인 계정을 확인해 주세요.');const owned=await fs.getDocs(fs.query(fs.collection(db,'projects'),fs.where('owner','==',uid)));if(owned.size>=FREE_PROJECT_LIMIT)throw Error('프로젝트 한도를 초과했습니다.');const ref=fs.doc(fs.collection(db,'projects'));await fs.setDoc(ref,{name,projectType,owner:uid,members:[uid],inviteCode:'',createdAt:fs.serverTimestamp()});return {id:ref.id}},
- async saveNode(pid,id,fields,isNew,allowCreate=false){const ref=fs.doc(db,'projects',pid,'nodes',id);if(isNew&&!allowCreate){const project=await fs.getDoc(fs.doc(db,'projects',pid));if(project.data()?.projectType==='calendar')return fs.setDoc(ref,{...fields,updatedAt:fs.serverTimestamp()});const nodes=await fs.getDocs(fs.collection(db,'projects',pid,'nodes'));if(nodes.size>=FREE_NODE_LIMIT)throw Error('개념어 한도를 초과했습니다.');await fs.setDoc(ref,{...fields,updatedAt:fs.serverTimestamp()});return}if(allowCreate)return fs.setDoc(ref,{...fields,updatedAt:fs.serverTimestamp()});return fs.updateDoc(ref,{...fields,updatedAt:fs.serverTimestamp()})}
+ async saveNode(pid,id,fields,isNew,allowCreate=false){
+  const ref=fs.doc(db,'projects',pid,'nodes',id);
+  const data={...fields,updatedAt:fs.serverTimestamp()};
+  if(!isNew&&!allowCreate)return fs.updateDoc(ref,data);
+  // Only concepts use a count quota. Rules check each document against its parent type.
+  if(!allowCreate&&!fields.kind){
+   const nodes=await fs.getDocs(fs.collection(db,'projects',pid,'nodes'));
+   if(nodes.size>=FREE_NODE_LIMIT)throw Error('개념어 한도를 초과했습니다.');
+  }
+  return fs.setDoc(ref,data);
+ }
  };
 }
